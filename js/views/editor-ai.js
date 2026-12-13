@@ -16,7 +16,9 @@ export function wireEditorAi(q, x) {
     b.disabled = true;
     try {
       const { findTimes } = await import("../ai.js");
-      const { times } = await findTimes(vid, p.rows, (m) => { if (x.alive()) b.textContent = m; });
+      const src = x.base() && x.base().source;
+      const known = src && src.videoId === vid ? src.duration : null;
+      const { times } = await findTimes(vid, p.rows, (m) => { if (x.alive()) b.textContent = m; }, known);
       if (!x.alive()) return;
       let n = 0;
       times.forEach((t, i) => { if (t != null && x.rows()[i] && x.rows()[i].t == null) { x.rows()[i].t = t; n++; } });

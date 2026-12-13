@@ -78,6 +78,7 @@ export async function mountPlayer(host, id) {
       try { player.playVideo(); } catch {}
     },
     time() { try { return player.getCurrentTime() || 0; } catch { return 0; } },
+    duration() { try { return Math.round(player.getDuration() || 0) || null; } catch { return null; } },
     cycleSpeed() {
       speedIdx = (speedIdx + 1) % SPEEDS.length;
       player.setPlaybackRate(SPEEDS[speedIdx]);

@@ -227,10 +227,11 @@ export async function analyzeVideo(videoId, onProgress = () => {}) {
 }
 
 // 이미 있는 도안의 줄마다 영상 시각(초)을 찾는다. 반환: { times: [t|null, ...], tokens }
-export async function findTimes(videoId, rows, onProgress = () => {}) {
+// knownDur: 이미 아는 영상 길이(초). 있으면 숨은 플레이어로 다시 재지 않는다 (광고 차단기가 막아도 괜찮게)
+export async function findTimes(videoId, rows, onProgress = () => {}, knownDur = null) {
   const url = `https://www.youtube.com/watch?v=${videoId}`;
   onProgress("영상 길이 확인 중…");
-  const dur = await getDuration(videoId).catch(() => null);
+  const dur = knownDur || await getDuration(videoId).catch(() => null);
   let results = [];
   if (dur && dur <= SEG * 1.25) {
     onProgress("영상 보는 중…");

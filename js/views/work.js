@@ -163,7 +163,8 @@ export function mountWork(root, id, { go }) {
     finding = true;
     try {
       const { findTimes } = await import("../ai.js");
-      const { times } = await findTimes(v, pattern.rows, (m) => alive && docPanel.setBusy(m));
+      const known = (player && playerFor === v && player.duration()) || (pattern.source && pattern.source.videoId === v && pattern.source.duration) || null;
+      const { times } = await findTimes(v, pattern.rows, (m) => alive && docPanel.setBusy(m), known);
       const n = times.filter((t) => t != null).length;
       if (!n) { toast("영상에서 시간을 못 찾았어. 도안 고치기에서 ⏱로 직접 넣을 수 있어", 4000); return; }
       const rows = pattern.rows.map((r, i) => {
