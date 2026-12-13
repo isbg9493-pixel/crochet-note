@@ -15,7 +15,9 @@ export const ALLOWED_EMAILS = ["isbg9493@gmail.com", "lsa7471@gmail.com", "omnip
 export const HISTORY_MAX = 20;
 
 // ---- Gemini (Firebase AI Logic) ----
-// 영상 분석에 쓸 모델. 영상(유튜브 주소) 입력을 지원하는 Flash 계열을 쓴다.
-export const AI_MODEL = "gemini-3.8-flash";
+// 영상 분석에 쓸 모델 후보. 앞에서부터 시도하고, '모델 없음' 오류면 다음 것으로 넘어간다.
+// 성공한 모델은 기기에 기억해 두고 다음부터 먼저 쓴다.
+export const AI_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash", "gemini-3-flash", "gemini-2.5-flash"];
+export const AI_MODEL = AI_MODELS[0];
 // reCAPTCHA Enterprise 사이트 키 (App Check용). 비어 있으면 App Check 없이 호출한다.
 export const RECAPTCHA_SITE_KEY = "6LeEe0YuAAAAAHxQxAhVBUTvKt5efEMANidv1RMB";
