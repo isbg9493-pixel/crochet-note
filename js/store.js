@@ -47,6 +47,8 @@ export async function createProject({ title, patternId, videoUrl }) {
 }
 
 export const renameProject = (id, title) => update(ref(db, `projects/${id}`), { title });
+// 선호도 별점 1~5. 0이면 지운다
+export const setRating = (id, n) => update(ref(db, `projects/${id}`), { rating: n > 0 ? n : null });
 export const setProjectVideo = (id, videoUrl) => update(ref(db, `projects/${id}`), { videoUrl: videoUrl || null });
 export const deleteProject = (id) => remove(ref(db, `projects/${id}`));
 

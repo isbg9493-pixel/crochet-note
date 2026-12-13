@@ -13,6 +13,7 @@
     "projects": {
       "$id": {
         ".validate": "newData.hasChildren(['title', 'createdAt'])",
+        "rating": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 5" },
         "state": {
           "count": { ".validate": "newData.isNumber() && newData.val() >= 0" },
           "row": { ".validate": "newData.isNumber() && newData.val() >= 0" }

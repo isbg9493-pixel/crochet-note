@@ -25,7 +25,7 @@ js/check.js         도안 검산 엔진 (순수 로직)
 js/chart.js         기호 도안 엔진: 기호 파서·코수 계산·SVG 렌더 (순수 로직)
 js/video.js         유튜브 플레이어 (-5초, 배속, A-B 반복)
 js/ui.js            공통 UI 도우미 (esc, toast, 화면 켜짐)
-js/views/list.js    작품 목록·새 작품
+js/views/list.js    작품 목록(바둑판/목록 보기, 정렬, 별점, 진행 막대)·새 작품. 보기·정렬은 기기 localStorage에 기억
 js/views/work.js    작업 화면 (도안 + 카운터 + 영상)
 js/views/doc.js     도안 패널: 글 도안 ↔ 기호 도안, 확대, 기호 누르면 이름, '도안 고치기'
 js/views/library.js 도안 목록(#patterns): 영상으로 도안 만들기, 빈 도안, 삭제
@@ -55,7 +55,7 @@ tests/counter.test.mjs  node로 돌리는 로직 테스트
 /patterns/{id}.draft = true          ← AI 초안. 편집 화면에서 저장하면 false
 /patterns/{id}.source = { videoId, model, at, tokens }
 /projects/{projectId}
-  title, patternId|null, videoUrl|null, createdAt
+  title, patternId|null, videoUrl|null, createdAt, rating?(1~5 선호도 별점)
   state: { row, count, done, stepRows, totalRows, updatedAt, device }
   history: [ 최근 상태 20개 ]   ← 되돌리기용
 ```
