@@ -1,6 +1,6 @@
 // 도안 편집 화면 (#edit-<id>): 정보·줄 편집, 실시간 검산, 기호 도안 미리보기, 영상 보며 고치기
 import { getPattern, savePattern } from "../store.js";
-import { validate } from "../check.js";
+import { validate, autoFix } from "../check.js";
 import { checkChart, renderChart } from "../chart.js";
 import { esc, toast, ask } from "../ui.js";
 import { youtubeId, mountPlayer } from "../video.js";
@@ -37,7 +37,9 @@ export function mountEditor(root, id, { go }) {
       <aside class="ed-side">
         <div class="video" id="eVideo"><div class="frame" id="eFrame"></div>
           <div class="vctl"><button class="ghost sm" id="evBack">-5초</button><button class="ghost sm" id="evSpeed">1x</button><button class="ghost sm" id="evAB">A-B 반복</button></div></div>
-        <section class="card"><h3>검산</h3><ul class="checks" id="eChecks"></ul></section>
+        <section class="card"><h3>검산</h3><ul class="checks" id="eChecks"></ul>
+          <div class="fixbox" id="eFixBox" hidden><p class="hint">이렇게 고치면 맞아:</p><ul class="checks" id="eFixes"></ul>
+            <button class="primary" id="eFix">자동으로 고치기</button></div></section>
         <section class="card"><h3>영상으로 확인할 것 <small>(한 줄에 하나)</small></h3><textarea id="eUnsure" rows="4"></textarea></section>
         <details class="card" id="eChartBox"><summary>기호 도안 (고급)</summary>
           <p class="hint">줄을 옮기거나 지우면 번호가 자동으로 맞춰져. 비워두면 기호 도안 없이 저장돼.</p>
@@ -174,12 +176,28 @@ export function mountEditor(root, id, { go }) {
     const items = [...probs.map((m) => ["bad", m]), ...cprobs.map((m) => ["bad", "기호: " + m])];
     if (!items.length) items.push(["ok", p.chart ? "도안·기호 도안 모두 검산 통과" : "도안 검산 통과"]);
     q("#eChecks").innerHTML = items.map(([c, m]) => `<li class="${c}">${esc(m)}</li>`).join("");
+    const fx = autoFix(p);
+    q("#eFixBox").hidden = !fx.fixes.length;
+    q("#eFixes").innerHTML = fx.fixes.map((f) => `<li>${esc(f)}</li>`).join("");
     const prev = q("#eChartPrev");
     if (p.chart && !cprobs.length) {
       try { prev.innerHTML = renderChart(p, null); prev.hidden = false; } catch { prev.hidden = true; }
     } else prev.hidden = true;
     for (const li of q("#eRows").children) li.classList.toggle("warn", probs.some((m) => m.startsWith(li.querySelector(".er").value + ":")));
   }
+
+  q("#eFix").onclick = () => {
+    const fx = autoFix(collect());
+    if (!fx.fixes.length) return;
+    fx.pattern.rows.forEach((r, i) => {
+      if (!rows[i]) return;
+      rows[i].n = r.n;
+      if (r.loop) rows[i].loop = r.loop;
+    });
+    renderRows();
+    change();
+    toast(`${fx.fixes.length}곳 고쳤어. 저장을 눌러야 반영돼`, 3000);
+  };
 
   // ---- 저장 ----
   q("#eSave").onclick = async () => {

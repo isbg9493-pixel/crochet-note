@@ -92,6 +92,24 @@ export function checkChart(pattern) {
   return probs;
 }
 
+// 도안 줄별 기호 코수 + 기호 단끼리 앞뒤가 다 맞는지 (자동 고치기용)
+export function chartRowCounts(pattern) {
+  const ch = pattern && pattern.chart;
+  if (!ch) return null;
+  const counts = {};
+  let continuous = true;
+  let prevOut = ch.type === "flat" && ch.chain ? ch.chain : null;
+  try {
+    (ch.rounds || []).forEach((rd, k) => {
+      const toks = roundTokens(rd, ch);
+      if (!(ch.type === "oval" && k === 0) && prevOut != null && takeCount(toks) !== prevOut) continuous = false;
+      prevOut = outCount(toks);
+      counts[rd.row] = prevOut;
+    });
+  } catch { return null; }
+  return { continuous, counts };
+}
+
 // 현재 위치: state.row / stepRows에 해당하는 기호 단 번호
 export function activeRound(chart, state) {
   if (!chart || !state) return -1;

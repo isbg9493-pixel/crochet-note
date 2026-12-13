@@ -193,3 +193,5 @@ body[data-view=edit] .topline{display:none}
 details.card summary{cursor:pointer;font-weight:700;min-height:32px}
 .chart-wrap.mini-prev{max-height:40vh;margin-top:8px}
 @media (max-width:860px){.ed-body{grid-template-columns:minmax(0,1fr)}.ed-side{position:static}}
+.fixbox{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);display:grid;gap:6px}
+.fixbox .checks li{color:var(--ink)}

@@ -80,3 +80,22 @@ assert.equal(Ch.tokensDone(Ch.parseSeq("[sc,inc]x6"), 4), 3);
 assert.equal(Ch.activeRound(ring.chart, { row: 1, stepRows: 0 }), 1);
 assert.match(Ch.renderChart(ring, { row: 1, count: 3 }), /class="st next now"/);
 console.log("chart tests passed");
+
+// 자동 고치기
+const K = await import("../js/check.js");
+const chainFirst = { title: "t", rows: [{ r: "기초", do: "사슬", n: 21 }, { r: "바닥 1단", do: "x", n: 34, calc: true }, { r: "2단", do: "x", n: 40, calc: true }, { r: "3단", do: "x", n: 46, calc: true }] };
+assert.deepEqual(K.validate(chainFirst), [], "사슬→1단은 비교 안 함");
+const typo = { title: "t", rows: [6, 12, 18, 25, 30, 36].map((n, i) => ({ r: `${i + 1}단`, do: "x", n, calc: i > 0 })).concat([{ r: "7~9단", do: "유지", n: 36 }]) };
+assert.ok(K.validate(typo).some((m) => m.startsWith("4단")));
+const fx = K.autoFix(typo);
+assert.equal(fx.pattern.rows[3].n, 24);
+assert.equal(fx.pattern.rows[6].loop, "3단");
+assert.deepEqual(K.validate(fx.pattern), []);
+const chartFix = { title: "t", rows: [{ r: "1단", do: "x", n: 6 }, { r: "2단", do: "x", n: 13 }],
+  chart: { type: "round", center: "mr", rounds: [{ row: 0, seq: "sc*6" }, { row: 1, seq: "inc*6" }] } };
+const cf = K.autoFix(chartFix);
+assert.equal(cf.pattern.rows[1].n, 12);
+const san = K.sanitizePattern(chartFix);
+assert.ok(san.chart, "자동 수정 후 기호 도안 유지");
+assert.ok(san.unsure[0].startsWith("자동으로 고침"));
+console.log("autofix tests passed");
