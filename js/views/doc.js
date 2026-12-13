@@ -67,7 +67,7 @@ export function createDocPanel(el, { onJump, onEdit, onSeek, onFindTimes }) {
         <p class="chart-note">기호를 누르면 이름이 나와. 초록은 이번 단에서 뜬 코, 주황 동그라미가 다음에 뜰 코야. 보라 바탕은 배색 실.</p>${unsure}`;
     } else {
       const note = busy ? `<div class="syncnote">${esc(busy)}</div>`
-        : syncWhy === "notimes" ? `<div class="syncnote"><span>이 도안엔 아직 영상 시간이 없어서 영상과 연결이 안 돼.</span><button class="ghost sm" id="findT">영상 시간 찾기</button></div>`
+        : syncWhy === "notimes" ? `<div class="syncnote"><span>이 도안은 시간 연결 기능이 생기기 전에 만들어서 줄마다 영상 시간이 비어 있어. 오른쪽 버튼을 한 번 누르면 AI가 채워줘 (1~3분).</span><button class="primary sm" id="findT">영상 시간 찾기</button></div>`
         : syncWhy === "mismatch" ? `<div class="syncnote"><span>작품 영상이 도안을 만든 영상과 달라서 시간이 안 맞아.</span><button class="ghost sm" id="findT">이 영상으로 시간 찾기</button></div>` : "";
       el.innerHTML = head + note + `<ol class="rows">${pattern.rows.map((r, i) => `<li><button data-i="${i}">
         <span class="r">${esc(r.r)}${sync && r.t != null ? `<span class="tt" role="button" tabindex="0" data-tt="${+r.t}" aria-label="영상 ${fmtTime(r.t)}로 가기">▶ ${fmtTime(r.t)}</span>` : ""}</span>
