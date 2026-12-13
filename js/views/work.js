@@ -1,5 +1,7 @@
 // 작업 화면: 도안 + 카운터 + 영상
-import { watchProject, getPattern, applyOp, undo, setProjectVideo } from "../store.js";
+import { watchProject, getPattern, applyOp, undo, setProjectVideo, setPause } from "../store.js";
+import { play, soundOn, setSound } from "../sound.js";
+import { openNote } from "./notes.js";
 import * as C from "../counter.js";
 import { esc, toast, ask, promptText, keepAwake, explain } from "../ui.js";
 import { friendly, GLOSSARY } from "../terms.js";
@@ -20,6 +22,9 @@ export function mountWork(root, id, { go }) {
       <header class="bar">
         <button class="ghost sm" id="back" aria-label="목록으로">← 목록</button>
         <h1 id="pTitle">불러오는 중…</h1>
+        <button class="ghost sm" id="soundBtn" aria-pressed="false"></button>
+        <button class="ghost sm" id="noteBtn">노트</button>
+        <button class="ghost sm" id="pauseBtn">오늘 여기까지</button>
         <button class="ghost sm" id="vidToggle"></button>
       </header>
       <div class="stage">
@@ -36,6 +41,8 @@ export function mountWork(root, id, { go }) {
               <button class="ghost sm" id="vEdit">영상 바꾸기</button>
             </div>
           </div>
+          <div class="pausebar" id="pauseBar" hidden><div><b>지난번 메모</b> <span id="pauseMeta"></span><p id="pauseText"></p></div>
+            <button class="ghost sm" id="pauseClear">지우기</button></div>
           <div class="now">
             <div class="now-top"><span id="rowName">–</span><span id="stepInfo"></span></div>
             <p class="now-do" id="rowDo"></p>
@@ -59,15 +66,23 @@ export function mountWork(root, id, { go }) {
   // --- 조작 ---
   const run = (op, undoable = true) => applyOp(id, op, undoable).catch((e) => { console.error(e); toast("저장 실패. 연결을 확인해줘"); });
   const plus = () => {
-    if (project && C.normalize(project.state).done) return toast("완성된 작품이야. 이전 줄로 돌아가면 다시 셀 수 있어");
+    const s = C.normalize(project && project.state);
+    if (s.done) return toast("완성된 작품이야. 이전 줄로 돌아가면 다시 셀 수 있어");
+    const t = C.target(s, pattern);
+    play(t && s.count + 1 === t.n ? "hit" : "tick");
     run(C.inc, false);
   };
-  const minus = () => run(C.dec, false);
+  const minus = () => {
+    if (C.normalize(project && project.state).count > 0) play("minus");
+    run(C.dec, false);
+  };
   async function complete() {
     const s = C.normalize(project && project.state);
     if (s.done) return;
     const w = C.completeWarning(s, pattern);
     if (w && !(await ask(w, "단 끝내기"))) return;
+    const after = C.completeRow(s, pattern);
+    play(after.done ? "done" : "row");
     run((st) => C.completeRow(st, pattern));
     const r = C.currentRow(s, pattern);
     toast(r && r.loop ? `${r.r} ${s.stepRows + 1}단째 완료` : "단 완료");
@@ -76,6 +91,20 @@ export function mountWork(root, id, { go }) {
     const t = e.target.closest(".term");
     if (t) explain(t.dataset.term, GLOSSARY[t.dataset.term] || "");
   };
+  const paintSound = () => {
+    q("#soundBtn").textContent = soundOn() ? "소리 켬" : "소리 끔";
+    q("#soundBtn").setAttribute("aria-pressed", soundOn());
+  };
+  paintSound();
+  q("#soundBtn").onclick = () => { setSound(!soundOn()); paintSound(); if (soundOn()) play("tick"); };
+  q("#noteBtn").onclick = () => project && openNote(id, project);
+  q("#pauseBtn").onclick = async () => {
+    const v = await promptText("오늘 어디까지 했는지 한 줄 남겨줘. 다음에 열면 맨 위에 보여줄게.", (project && project.pause && project.pause.text) || "", "왼쪽 모서리 늘리는 중, 실 새로 이음");
+    if (v === null) return;
+    await setPause(id, v).catch(() => toast("저장 실패"));
+    toast(v ? "다음에 열면 보여줄게. 수고했어!" : "메모를 지웠어");
+  };
+  q("#pauseClear").onclick = () => setPause(id, null);
   q("#plus").onclick = plus;
   q("#minus").onclick = minus;
   q("#complete").onclick = complete;
@@ -131,6 +160,13 @@ export function mountWork(root, id, { go }) {
     const r = C.currentRow(s, pattern);
     const t = C.target(s, pattern);
     q("#pTitle").textContent = project.title;
+    const pz = project.pause;
+    q("#pauseBar").hidden = !(pz && pz.text);
+    if (pz && pz.text) {
+      const d = new Date(pz.at || Date.now());
+      q("#pauseMeta").textContent = `(${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}${pz.device ? ", " + pz.device : ""})`;
+      q("#pauseText").textContent = pz.text;
+    }
     q("#rowName").textContent = s.done ? "완성!" : r ? r.r : `${s.totalRows + 1}단째`;
     if (s.done) q("#rowDo").textContent = "마지막 줄까지 끝냈어. 수고했어.";
     else q("#rowDo").innerHTML = r ? friendly(r.do) : "";

@@ -224,3 +224,24 @@ dialog.explain .ex-body{font-size:16px;line-height:1.7;max-height:65vh;overflow:
 .projects.grid .stars{justify-content:center}
 .projects.grid .proj-tools{justify-content:center}
 @media (max-width:600px){.projects.list .proj{grid-template-columns:minmax(0,1fr)}.projects.list .stars,.projects.list .proj-tools{justify-content:flex-start;padding-left:6px}}
+
+/* 작품 노트·지난번 메모 */
+.pausebar{flex:none;display:flex;gap:8px;align-items:flex-start;background:var(--hl);color:var(--ink);border-radius:var(--radius);padding:8px 10px 8px 14px;font-size:14px}
+.pausebar>div{flex:1}
+.pausebar p{margin:2px 0 0;font-size:15px}
+.pausebar #pauseMeta{color:var(--soft);font-size:12px}
+.pause-line{font-size:13px;color:var(--ink)!important;background:var(--hl);border-radius:6px;padding:1px 6px;justify-self:start;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.thumb{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;margin-bottom:6px}
+.projects.list .thumb{width:64px;height:64px;float:left;margin:0 12px 0 0}
+.projects.list .proj.has-thumb .open{display:block}
+.projects.list .proj.has-thumb .open>span,.projects.list .proj.has-thumb .open>strong{display:block}
+dialog.note{max-width:min(520px,94vw);width:100%}
+dialog.note h3{margin:0 0 10px;font-size:19px}
+.note-photo{aspect-ratio:4/3;border-radius:12px;background:var(--surface);display:grid;place-items:center;overflow:hidden;color:var(--soft);text-align:center;padding:8px;margin-bottom:8px}
+.note-photo img{width:100%;height:100%;object-fit:contain}
+.row.left{justify-content:flex-start;margin-bottom:12px}
+.filebtn{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:12px;cursor:pointer;font-size:14px}
+.note-memo{display:grid;gap:4px;margin-bottom:14px}
+.note-memo span{font-size:14px;color:var(--soft)}
+.bar #soundBtn[aria-pressed=false]{opacity:.7}
+@media (max-width:700px){#pauseBtn,#noteBtn{padding:0 8px}}

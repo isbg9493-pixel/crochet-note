@@ -7,12 +7,20 @@
         ".validate": "newData.hasChildren(['title', 'rows'])"
       }
     },
+    "photos": {
+      "$id": { ".validate": "newData.isString() && newData.val().beginsWith('data:image/jpeg;base64,') && newData.val().length < 600000" }
+    },
+    "thumbs": {
+      "$id": { ".validate": "newData.isString() && newData.val().beginsWith('data:image/jpeg;base64,') && newData.val().length < 60000" }
+    },
     "videoIndex": {
       "$vid": { ".validate": "newData.isString()" }
     },
     "projects": {
       "$id": {
         ".validate": "newData.hasChildren(['title', 'createdAt'])",
+        "memo": { ".validate": "newData.isString() && newData.val().length <= 2000" },
+        "pause": { ".validate": "newData.hasChildren(['text', 'at']) && newData.child('text').isString() && newData.child('text').val().length <= 200" },
         "rating": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 5" },
         "state": {
           "count": { ".validate": "newData.isNumber() && newData.val() >= 0" },

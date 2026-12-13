@@ -50,7 +50,29 @@ export const renameProject = (id, title) => update(ref(db, `projects/${id}`), { 
 // 선호도 별점 1~5. 0이면 지운다
 export const setRating = (id, n) => update(ref(db, `projects/${id}`), { rating: n > 0 ? n : null });
 export const setProjectVideo = (id, videoUrl) => update(ref(db, `projects/${id}`), { videoUrl: videoUrl || null });
-export const deleteProject = (id) => remove(ref(db, `projects/${id}`));
+export async function deleteProject(id) {
+  await remove(ref(db, `projects/${id}`));
+  await remove(ref(db, `photos/${id}`)).catch(() => {});
+  await remove(ref(db, `thumbs/${id}`)).catch(() => {});
+}
+
+// ---- 작품 노트 (메모·완성 사진) ----
+export const setMemo = (id, memo) => update(ref(db, `projects/${id}`), { memo: memo ? String(memo).slice(0, 2000) : null });
+// '오늘 여기까지' 한 줄 메모
+export const setPause = (id, text) => update(ref(db, `projects/${id}`), {
+  pause: text ? { text: String(text).slice(0, 200), at: Date.now(), device } : null,
+});
+// 사진은 무거워서 작품과 따로 둔다: 목록엔 작은 썸네일만, 노트를 열 때만 큰 사진
+export const watchThumbs = (cb, err) => onValue(ref(db, "thumbs"), (s) => cb(s.val() || {}), err);
+export const getPhoto = async (id) => (await get(ref(db, `photos/${id}`))).val();
+export async function savePhoto(id, full, thumb) {
+  await set(ref(db, `photos/${id}`), full);
+  await set(ref(db, `thumbs/${id}`), thumb);
+}
+export async function removePhoto(id) {
+  await remove(ref(db, `photos/${id}`));
+  await remove(ref(db, `thumbs/${id}`));
+}
 
 // 상태 변경: 두 기기가 동시에 눌러도 덮어쓰지 않게 트랜잭션으로.
 // op(state) → 새 state. undoable이면 이전 상태를 history에 쌓는다.

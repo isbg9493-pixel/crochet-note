@@ -1,11 +1,13 @@
 // 작품 목록과 새 작품 만들기
-import { watchProjects, watchPatterns, createProject, deleteProject, renameProject, setRating } from "../store.js";
+import { watchProjects, watchPatterns, watchThumbs, createProject, deleteProject, renameProject, setRating } from "../store.js";
+import { openNote } from "./notes.js";
 import { esc, toast, ask, promptText } from "../ui.js";
 import { youtubeId } from "../video.js";
 
 export function mountList(root, { go }) {
   let projects = {};
   let patterns = {};
+  let thumbs = {};
   let view = ls("cn:listView") || "grid"; // grid | list
   let sort = ls("cn:listSort") || "recent"; // recent | rating | name
   root.innerHTML = `
@@ -101,15 +103,21 @@ export function mountList(root, { go }) {
       const status = s.done ? "완성!" : rowName ? `${rowName} · ${s.count || 0}코` : `${s.totalRows || 0}단 · ${s.count || 0}코`;
       const pct = s.done ? 100 : rows ? Math.round(((s.row || 0) / rows) * 100) : null;
       const stars = [1, 2, 3, 4, 5].map((n) => `<button class="star${(p.rating || 0) >= n ? " on" : ""}" data-star="${n}" data-pid="${esc(id)}" aria-label="별 ${n}개">${(p.rating || 0) >= n ? "★" : "☆"}</button>`).join("");
-      return `<li class="card proj${s.done ? " is-done" : ""}">
+      const th = thumbs[id];
+      const thumb = th && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(th) ? `<img class="thumb" src="${th}" alt="">` : "";
+      const pause = p.pause && p.pause.text ? `<span class="pause-line">지난번: ${esc(p.pause.text)}</span>` : "";
+      return `<li class="card proj${s.done ? " is-done" : ""}${thumb ? " has-thumb" : ""}">
         <button class="open" data-id="${esc(id)}">
+          ${thumb}
           <strong>${esc(p.title)}</strong>
           <span>${esc(pat ? pat.title : "자유 카운터")}</span>
           <span class="status ${s.done ? "done" : ""}">${esc(status)}</span>
+          ${pause}
           ${pct == null ? "" : `<span class="pbar" aria-label="진행 ${pct}%"><i style="width:${pct}%"></i></span>`}
         </button>
         <div class="stars" role="group" aria-label="선호도">${stars}</div>
         <div class="proj-tools">
+          <button class="ghost sm" data-note="${esc(id)}">노트</button>
           <button class="ghost sm" data-rename="${esc(id)}">이름</button>
           <button class="ghost sm" data-del="${esc(id)}">삭제</button>
         </div>
@@ -121,6 +129,7 @@ export function mountList(root, { go }) {
     const b = e.target.closest("button");
     if (!b) return;
     if (b.dataset.id) return go(`work-${b.dataset.id}`);
+    if (b.dataset.note) return openNote(b.dataset.note, projects[b.dataset.note]);
     if (b.dataset.star) {
       const id = b.dataset.pid;
       const n = +b.dataset.star;
@@ -143,7 +152,8 @@ export function mountList(root, { go }) {
   const onErr = (e) => { console.error(e); toast("데이터를 못 읽었어. 허용된 계정인지 확인해줘", 4000); };
   const off1 = watchProjects((v) => { projects = v; render(); }, onErr);
   const off2 = watchPatterns((v) => { patterns = v; render(); }, onErr);
-  return () => { off1(); off2(); };
+  const off3 = watchThumbs((v) => { thumbs = v; render(); }, () => {});
+  return () => { off1(); off2(); off3(); };
 }
 
 function ls(k) { try { return localStorage.getItem(k); } catch { return null; } }

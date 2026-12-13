@@ -25,6 +25,9 @@ js/check.js         도안 검산 엔진 (순수 로직)
 js/chart.js         기호 도안 엔진: 기호 파서·코수 계산·SVG 렌더 (순수 로직)
 js/video.js         유튜브 플레이어 (-5초, 배속, A-B 반복)
 js/ui.js            공통 UI 도우미 (esc, toast, 화면 켜짐)
+js/sound.js         +1 소리·진동 (WebAudio, 기기별 켬/끔 localStorage cn:sound)
+js/photo.js         사진 줄이기 (큰 사진 ≤1200px, 썸네일 360px 정사각형, JPEG dataURL)
+js/views/notes.js   작품 노트 대화상자: 완성 사진 + 메모
 js/views/list.js    작품 목록(바둑판/목록 보기, 정렬, 별점, 진행 막대)·새 작품. 보기·정렬은 기기 localStorage에 기억
 js/views/work.js    작업 화면 (도안 + 카운터 + 영상)
 js/views/doc.js     도안 패널: 글 도안 ↔ 기호 도안, 확대, 기호 누르면 이름, '도안 고치기'
@@ -58,6 +61,14 @@ tests/counter.test.mjs  node로 돌리는 로직 테스트
   title, patternId|null, videoUrl|null, createdAt, rating?(1~5 선호도 별점)
   state: { row, count, done, stepRows, totalRows, updatedAt, device }
   history: [ 최근 상태 20개 ]   ← 되돌리기용
+  memo?: 작품 메모(≤2000자)
+  pause?: { text(≤200자), at, device }   ← '오늘 여기까지' 메모. 작업 화면 맨 위에 보이고 '지우기'로 없앰
+/photos/{projectId} = JPEG dataURL(<600KB)   ← 노트 열 때만 읽음
+/thumbs/{projectId} = JPEG dataURL(<60KB)    ← 목록 카드용
+```
+- 사진은 Storage(Blaze 요금제 필요) 대신 RTDB에 작게 줄여서 넣는다. 작품 지우면 사진도 같이 지움.
+- 소리: +1 = 짧은 똑, 목표 코수 도달 = 높은 띵, −1 = 낮은 톡, 단 완료 = 두 음, 완성 = 세 음. 진동은 되는 기기만(아이폰 사파리는 진동 안 됨).
+```
 ```
 - `row`: 도안에서 지금 줄 번호(0부터). 도안 없는 자유 카운터는 0 고정.
 - `count`: 지금 단에서 뜬 코 수.
