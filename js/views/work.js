@@ -9,23 +9,23 @@ export function mountWork(root, id, { go }) {
   let project = null;
   let pattern = null;
   let patternLoadedFor;
-  let mode = sessionStorageGet("cn:mode") || "work"; // work | video
+  let vidOn = sessionStorageGet("cn:vid") !== "off"; // 영상 칸 보이기
   let player = null;
   let playerFor = null;
   let alive = true;
 
   root.innerHTML = `
-    <section class="work" data-mode="${mode}">
+    <section class="work" data-vid="${vidOn ? "on" : "off"}">
       <header class="bar">
         <button class="ghost sm" id="back" aria-label="목록으로">← 목록</button>
         <h1 id="pTitle">불러오는 중…</h1>
-        <div class="seg" role="group" aria-label="화면 모드">
-          <button data-mode="work">작품</button><button data-mode="video">따라뜨기</button>
-        </div>
+        <button class="ghost sm" id="vidToggle"></button>
       </header>
       <div class="stage">
         <div class="left">
           <div class="doc" id="doc"></div>
+        </div>
+        <div class="right">
           <div class="video" id="videoBox">
             <div class="frame" id="frame"></div>
             <div class="vctl" id="vctl">
@@ -35,8 +35,6 @@ export function mountWork(root, id, { go }) {
               <button class="ghost sm" id="vEdit">영상 바꾸기</button>
             </div>
           </div>
-        </div>
-        <div class="right">
           <div class="now">
             <div class="now-top"><span id="rowName">–</span><span id="stepInfo"></span></div>
             <p class="now-do" id="rowDo"></p>
@@ -83,12 +81,10 @@ export function mountWork(root, id, { go }) {
   q("#next").onclick = () => run((s) => C.nextRow(s, pattern));
   q("#prev").onclick = () => run(C.prevRow);
   q("#back").onclick = () => go("list");
-  q(".seg").onclick = (e) => {
-    const b = e.target.closest("button");
-    if (!b) return;
-    mode = b.dataset.mode;
-    sessionStorageSet("cn:mode", mode);
-    sec.dataset.mode = mode;
+  q("#vidToggle").onclick = () => {
+    vidOn = !vidOn;
+    sessionStorageSet("cn:vid", vidOn ? "on" : "off");
+    sec.dataset.vid = vidOn ? "on" : "off";
     paintSeg();
   };
   const docPanel = createDocPanel(q("#doc"), {
@@ -119,7 +115,7 @@ export function mountWork(root, id, { go }) {
 
   // --- 그리기 ---
   function paintSeg() {
-    for (const b of q(".seg").children) b.setAttribute("aria-pressed", b.dataset.mode === mode);
+    q("#vidToggle").textContent = vidOn ? "영상 숨기기" : "영상 보이기";
   }
   paintSeg();
 

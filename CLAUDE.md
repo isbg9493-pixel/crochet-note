@@ -17,7 +17,7 @@ setup.html          처음 설정: 도안 JSON 불러오기, 연결 확인
 database.rules.json 보안 규칙 (Firebase 콘솔에 붙여넣기)
 css/tokens.css      디자인 토큰 (색·글자·간격)
 css/app.css         화면 스타일
-js/config.js        firebaseConfig, 허용 이메일
+js/config.js        firebaseConfig, 허용 이메일 (3개: isbg9493, lsa7471, omnipotent9493 — 규칙과 같이 바꿀 것)
 js/fb.js            Firebase 초기화·로그인 (팝업 → 실패 시 리다이렉트)
 js/store.js         DB 읽기·쓰기 (patterns, projects)
 js/counter.js       카운터 순수 로직 (DOM 없음, node로 테스트 가능)
@@ -64,7 +64,7 @@ tests/counter.test.mjs  node로 돌리는 로직 테스트
                                작품 목록(#list)
              ┌── 새 작품: 도안 고르기 or 자유 카운터 + (선택) 영상 주소
              ▼
-       작업 화면(#work-<id>)  모드: 작품(도안 크게) ↔ 따라뜨기(영상 크게)
+       작업 화면(#work-<id>)  왼쪽 절반: 도안(글↔기호) / 오른쪽: 영상 → 단·카운트 → +1 → 버튼
              │  +1 / -1 / 단 완료 / 다음 줄 / 되돌리기
              │  단 완료: count==n 이면 통과, 다르면 "목표 n코인데 m코야" 확인 후 진행
              │          loop 줄이면 stepRows+1 하고 같은 줄 유지, 아니면 다음 줄로
@@ -73,7 +73,8 @@ tests/counter.test.mjs  node로 돌리는 로직 테스트
 ```
 
 ## 화면 규칙 (UX)
-- 오른손잡이 기준 +1 버튼은 오른쪽 기둥 전체. 최소 높이 40vh. 화면 어디를 대충 쳐도 맞게.
+- 아이패드 가로: 왼쪽 절반은 도안만(글/기호 전환). 오른쪽 절반은 위에서부터 영상(숨기기 가능) → 지금 단·카운트 → +1 → −1·되돌리기·단 완료.
+- 오른손잡이 기준 +1 버튼은 오른쪽 기둥의 남는 높이 전부. 영상을 숨기면 더 커진다.
 - −1, 단 완료, 되돌리기는 작게, +1에서 떨어진 곳에.
 - 블루투스 리모컨: Space·Enter·→·PageDown = +1, ←·PageUp·Backspace = −1, `n` = 단 완료.
 - 폰 세로(폭 700px 미만): 카운터 전용 모드. 도안은 위쪽 한 줄 요약만.

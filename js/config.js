@@ -10,6 +10,6 @@ export const firebaseConfig = {
 };
 
 // 앱을 쓸 수 있는 구글 계정. database.rules.json의 목록과 똑같이 맞춰야 한다.
-export const ALLOWED_EMAILS = ["isbg9493@gmail.com", "lsa7471@gmail.com"];
+export const ALLOWED_EMAILS = ["isbg9493@gmail.com", "lsa7471@gmail.com", "omnipotent9493@gmail.com"];
 
 export const HISTORY_MAX = 20;

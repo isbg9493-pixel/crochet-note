@@ -1,7 +1,7 @@
 {
   "rules": {
-    ".read": "auth != null && auth.token.email_verified == true && (auth.token.email == 'isbg9493@gmail.com' || auth.token.email == 'lsa7471@gmail.com')",
-    ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'isbg9493@gmail.com' || auth.token.email == 'lsa7471@gmail.com')",
+    ".read": "auth != null && auth.token.email_verified == true && (auth.token.email == 'isbg9493@gmail.com' || auth.token.email == 'lsa7471@gmail.com' || auth.token.email == 'omnipotent9493@gmail.com')",
+    ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'isbg9493@gmail.com' || auth.token.email == 'lsa7471@gmail.com' || auth.token.email == 'omnipotent9493@gmail.com')",
     "patterns": {
       "$pid": {
         ".validate": "newData.hasChildren(['title', 'rows'])"
