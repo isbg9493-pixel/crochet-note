@@ -1,5 +1,6 @@
 // 작업 화면 왼쪽 도안 패널: 글 도안 ↔ 기호 도안
-import { esc, toast } from "../ui.js";
+import { esc, toast, explain } from "../ui.js";
+import { friendly, GLOSSARY } from "../terms.js";
 import { renderChart, legend, STITCH } from "../chart.js";
 
 const ZOOMS = [0, 1, 1.5, 2, 3]; // 0 = 화면 맞춤
@@ -12,6 +13,9 @@ export function createDocPanel(el, { onJump, onEdit }) {
   let lastRow = null;
 
   el.addEventListener("click", (e) => {
+    const term = e.target.closest(".term");
+    if (term) { e.preventDefault(); e.stopPropagation(); return explain(term.dataset.term, GLOSSARY[term.dataset.term] || ""); }
+    if (e.target.closest("#glossBtn")) return showGlossary();
     const tab = e.target.closest(".doc-tabs button[data-view]");
     if (tab) { view = tab.dataset.view; ssSet("cn:docview", view); render(); return paint(state); }
     const z = e.target.closest(".doc-tabs button[data-zoom]");
@@ -44,6 +48,7 @@ export function createDocPanel(el, { onJump, onEdit }) {
           <button data-view="text" aria-pressed="${view === "text"}">글 도안</button>
           <button data-view="chart" aria-pressed="${view === "chart"}" ${hasChart ? "" : "disabled"}>기호 도안</button>
         </div>
+        <button class="ghost sm" id="glossBtn">용어 사전</button>
         ${view === "chart" ? `<div class="zoom"><button class="ghost sm" data-zoom="-1" aria-label="작게">−</button><button class="ghost sm" data-zoom="0">맞춤</button><button class="ghost sm" data-zoom="1" aria-label="크게">+</button></div>` : ""}
       </div>`;
     const unsure = pattern.unsure && pattern.unsure.length
@@ -51,13 +56,13 @@ export function createDocPanel(el, { onJump, onEdit }) {
     if (view === "chart") {
       el.innerHTML = head + `<div class="chart-wrap" id="chartWrap"></div>
         <ul class="legend">${legend(pattern).map((g) => `<li>${g.svg}${esc(g.name)}</li>`).join("")}</ul>
-        <p class="chart-note">기호를 누르면 이름이 나와. 초록은 이번 단에서 뜬 코, 주황 동그라미가 다음 코야. 보라 바탕은 배색 실.</p>${unsure}`;
+        <p class="chart-note">기호를 누르면 이름이 나와. 초록은 이번 단에서 뜬 코, 주황 동그라미가 다음에 뜰 코야. 보라 바탕은 배색 실.</p>${unsure}`;
     } else {
       el.innerHTML = head + `<ol class="rows">${pattern.rows.map((r, i) => `<li><button data-i="${i}">
         <span class="r">${esc(r.r)}</span>
-        <span class="d">${esc(r.do)}${r.pat ? ' <em class="tag p">메인</em>' : ""}${r.loop ? ` <em class="tag">${esc(r.loop)}</em>` : ""}</span>
+        <span class="d">${friendly(r.do)}${r.pat ? ' <em class="tag p">메인</em>' : ""}${r.loop ? ` <em class="tag">${esc(r.loop)}</em>` : ""}</span>
         <span class="n">${r.n == null ? "" : esc(r.n)}</span></button></li>`).join("")}</ol>
-        ${pattern.chart ? "" : '<p class="chart-note">이 도안은 아직 기호 도안이 없어. 규칙이 있는 바닥·원형 부분부터 차례로 추가할게.</p>'}${unsure}`;
+        <p class="chart-note">밑줄 친 말을 누르면 무슨 뜻인지 알려줘.${pattern.chart ? "" : " 이 도안은 아직 기호 도안이 없어."}</p>${unsure}`;
     }
   }
 
@@ -89,10 +94,20 @@ export function createDocPanel(el, { onJump, onEdit }) {
     }
   }
 
+  el.addEventListener("keydown", (e) => {
+    const term = e.target.closest && e.target.closest(".term");
+    if (term && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); explain(term.dataset.term, GLOSSARY[term.dataset.term] || ""); }
+  });
+
   return {
     setPattern(p) { pattern = p; zi = 0; render(); if (state) paint(state); },
     paint,
   };
+}
+
+export function showGlossary() {
+  const html = `<dl class="gloss">${Object.entries(GLOSSARY).map(([t, d]) => `<dt>${esc(t)}</dt><dd>${esc(d)}</dd>`).join("")}</dl>`;
+  explain("뜨개 용어 사전", "", html);
 }
 
 function ss(k) { try { return sessionStorage.getItem(k); } catch { return null; } }

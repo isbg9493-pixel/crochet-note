@@ -39,6 +39,22 @@ export function ask(message, okLabel = "계속", cancelLabel = "취소") {
   });
 }
 
+// 설명 대화상자 (확인 버튼 하나). bodyHtml은 신뢰할 수 있는(앱이 만든) HTML만
+export function explain(title, body, bodyHtml = null) {
+  const d = document.createElement("dialog");
+  d.className = "ask explain";
+  d.innerHTML = `<h3></h3><div class="ex-body"></div><div class="row"><button class="primary" value="ok">알겠어</button></div>`;
+  d.querySelector("h3").textContent = title;
+  if (bodyHtml != null) d.querySelector(".ex-body").innerHTML = bodyHtml;
+  else d.querySelector(".ex-body").textContent = body;
+  const close = () => { d.close(); d.remove(); };
+  d.querySelector("button").onclick = close;
+  d.addEventListener("cancel", (e) => { e.preventDefault(); close(); });
+  d.addEventListener("click", (e) => { if (e.target === d) close(); });
+  document.body.appendChild(d);
+  d.showModal();
+}
+
 // 텍스트 입력 대화상자
 export function promptText(label, value = "", placeholder = "") {
   return new Promise((resolve) => {

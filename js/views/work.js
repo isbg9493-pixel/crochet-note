@@ -1,7 +1,8 @@
 // 작업 화면: 도안 + 카운터 + 영상
 import { watchProject, getPattern, applyOp, undo, setProjectVideo } from "../store.js";
 import * as C from "../counter.js";
-import { esc, toast, ask, promptText, keepAwake } from "../ui.js";
+import { esc, toast, ask, promptText, keepAwake, explain } from "../ui.js";
+import { friendly, GLOSSARY } from "../terms.js";
 import { youtubeId, mountPlayer } from "../video.js";
 import { createDocPanel } from "./doc.js";
 
@@ -71,6 +72,10 @@ export function mountWork(root, id, { go }) {
     const r = C.currentRow(s, pattern);
     toast(r && r.loop ? `${r.r} ${s.stepRows + 1}단째 완료` : "단 완료");
   }
+  q("#rowDo").onclick = (e) => {
+    const t = e.target.closest(".term");
+    if (t) explain(t.dataset.term, GLOSSARY[t.dataset.term] || "");
+  };
   q("#plus").onclick = plus;
   q("#minus").onclick = minus;
   q("#complete").onclick = complete;
@@ -127,7 +132,8 @@ export function mountWork(root, id, { go }) {
     const t = C.target(s, pattern);
     q("#pTitle").textContent = project.title;
     q("#rowName").textContent = s.done ? "완성!" : r ? r.r : `${s.totalRows + 1}단째`;
-    q("#rowDo").textContent = s.done ? "마지막 줄까지 끝냈어. 수고했어." : r ? r.do : "";
+    if (s.done) q("#rowDo").textContent = "마지막 줄까지 끝냈어. 수고했어.";
+    else q("#rowDo").innerHTML = r ? friendly(r.do) : "";
     q("#stepInfo").textContent = r && r.loop ? `${r.loop} 중 ${s.stepRows + 1}단째` : `전체 ${s.totalRows}단 완료`;
     q("#count").textContent = s.count;
     q("#target").textContent = t ? ` / ${t.n}${t.unit === "코" ? "" : " (" + t.unit + " 개수)"}` : "";

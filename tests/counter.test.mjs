@@ -99,3 +99,13 @@ const san = K.sanitizePattern(chartFix);
 assert.ok(san.chart, "자동 수정 후 기호 도안 유지");
 assert.ok(san.unsure[0].startsWith("자동으로 고침"));
 console.log("autofix tests passed");
+
+// 용어 풀어 쓰기
+const Tm = await import("../js/terms.js");
+assert.equal(Tm.expand("빼3, 짧5"), "빼뜨기 3코, 짧은뜨기 5코");
+assert.equal(Tm.expand("짧 3단"), "짧은뜨기 3단");
+assert.equal(Tm.expand("[짧1, 늘] × 6"), "(짧은뜨기 1코 → 늘려뜨기)를 6번 반복");
+assert.equal(Tm.expand("짧은뜨기 17코"), "짧은뜨기 17코", "이미 풀어 쓴 말은 그대로");
+assert.ok(!Tm.linkify("<img src=x>").includes("<img"), "HTML 이스케이프");
+assert.ok(!Tm.linkify("단단하게 3단").includes("term"), "'단'은 버튼 안 만듦");
+console.log("terms tests passed");

@@ -32,6 +32,7 @@ js/views/library.js 도안 목록(#patterns): 영상으로 도안 만들기, 빈
 js/views/editor.js  도안 편집(#edit-<id>): 정보·줄 편집, 실시간 검산, 기호 JSON 미리보기, 영상 보며 고치기, 다시 분석
 js/ai.js            Gemini(Firebase AI Logic) 호출, App Check(reCAPTCHA Enterprise), 오류 설명
 js/prompt.js        도안 추출 지시문 (문자열 연결로 작성)
+js/terms.js         용어: 줄임말 풀기(짧3→짧은뜨기 3코), 용어 사전, 밑줄 용어 누르면 설명
 js/app.js           진입점, 라우팅(#list, #work-<id>)
 tests/counter.test.mjs  node로 돌리는 로직 테스트
 ```
@@ -98,6 +99,11 @@ tests/counter.test.mjs  node로 돌리는 로직 테스트
 - [ ] 로그인 팝업이 막힘(사파리/홈화면 앱) → 리다이렉트로 재시도
 - [ ] 되돌리기 기록은 20개까지만 (DB 크기 관리)
 - [ ] 허용 안 된 계정 → 규칙에서 막히고 화면에 안내
+
+## 말투·용어 (아내는 줄임말을 어려워함)
+- 화면에 보이는 도안 문장은 항상 `friendly()`(= expand + linkify)를 거쳐 줄임말 없이 보여준다. 저장된 원문은 그대로 둔다.
+- 용어는 문장마다 처음 한 번만 밑줄, 누르면 설명 대화상자. 도안 패널의 '용어 사전'에서 전체 목록.
+- AI 지시문도 줄임말 없이 친절한 말로 쓰게 한다.
 
 ## 디자인 시스템 (css/tokens.css)
 - 주색 플럼 `#3b1f4a`, 강조 코럴 `#ff6b4a`, 형광펜 `#ffe3a3`
