@@ -34,7 +34,8 @@ js/views/doc.js     도안 패널: 글 도안 ↔ 기호 도안, 확대, 기호 
 js/views/library.js 도안 목록(#patterns): 영상으로 도안 만들기, 빈 도안, 삭제
 js/views/editor.js  도안 편집(#edit-<id>): 정보·줄 편집(영상 시각 ⏱/▶ 포함), 실시간 검산, 기호 JSON 미리보기, 영상 보며 고치기
 js/views/editor-ai.js 편집 화면 AI: 줄마다 영상 시간 찾기(findTimes), 다시 분석
-js/ai.js            Gemini(Firebase AI Logic) 호출, App Check(reCAPTCHA Enterprise), 오류 설명
+js/ai.js            Gemini(Firebase AI Logic) 호출, App Check(reCAPTCHA Enterprise), 오류 설명, 구간 분석
+js/ai-times.js      findTimes: 줄마다 영상 시각 찾기 (낮은 화질 MEDIA_RESOLUTION_LOW로 토큰 절약, 서버가 모르면 보통 화질)
 js/prompt.js        도안 추출 지시문 (문자열 연결로 작성)
 js/terms.js         용어: 줄임말 풀기(짧3→짧은뜨기 3코), 용어 사전, 밑줄 용어 누르면 설명
 js/app.js           진입점, 라우팅(#list, #work-<id>)
@@ -149,6 +150,8 @@ tests/counter.test.mjs  node로 돌리는 로직 테스트
   10분 이하면 한 번에, 길면 8분 구간(videoMetadata start/endOffset)으로 나눠 차례로 분석.
   구간마다 앞 구간의 마지막 줄들을 알려줘서 이어 쓰게 하고, `mergeParts()`로 합친 뒤 검산.
   구간이 시간 초과면 한 번 재시도 → 그래도 안 되면 반으로 쪼갬. 길이를 모르면 45분으로 가정하고 400이 나오면 멈춘다.
+- 사용량 한도 429: 분당 한도면 서버가 알려준 retryDelay(최대 70초)만큼 기다렸다 2번까지 다시. 일일 한도(PerDay)면 바로 안내(오후 5시 KST에 풀림).
+- 연결 끊김(Load failed)은 2초 뒤 한 번 재시도.
 - 분석 중엔 Wake Lock으로 화면을 켜 둔다 (화면이 꺼지면 사파리가 요청을 끊음)
 - 검산: 늘림 단(calc)끼리 증가량을 비교하되, 앞 줄이 늘림 단이 아닌 '구간 시작'(기초 사슬→바닥 1단)은 틀렸다고 하지 않는다
 - `autoFix()`는 확실한 것만 고친다: ①"4~6단"에 반복 표시 ②앞뒤가 규칙대로인데 한 단만 튀는 코수 ③기호 도안이 앞뒤 단끼리 다 맞으면 글 코수를 기호에 맞춤.

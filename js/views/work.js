@@ -162,7 +162,7 @@ export function mountWork(root, id, { go }) {
     if (!(await ask(msg, "시간 찾기"))) return;
     finding = true;
     try {
-      const { findTimes } = await import("../ai.js");
+      const { findTimes } = await import("../ai-times.js");
       const known = (player && playerFor === v && player.duration()) || (pattern.source && pattern.source.videoId === v && pattern.source.duration) || null;
       const { times, sample } = await findTimes(v, pattern.rows, (m) => alive && docPanel.setBusy(m), known);
       const n = times.filter((t) => t != null).length;

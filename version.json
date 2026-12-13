@@ -1,8 +1,9 @@
 {
- "v": "2026-12-13.2330",
+ "v": "2026-12-13.2333",
  "files": [
   "css/app.css",
   "css/tokens.css",
+  "js/ai-times.js",
   "js/ai.js",
   "js/app.js",
   "js/chart.js",

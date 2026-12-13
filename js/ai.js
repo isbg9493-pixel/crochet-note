@@ -2,7 +2,7 @@
 // 처음 쓸 때만 AI SDK를 불러온다 (앱 시작을 느리게 하지 않으려고).
 import { app } from "./fb.js";
 import { AI_MODELS, RECAPTCHA_SITE_KEY } from "./config.js";
-import { buildPrompt, buildSegmentPrompt, buildTimesPrompt } from "./prompt.js";
+import { buildPrompt, buildSegmentPrompt } from "./prompt.js";
 import { getDuration } from "./video.js";
 import { sanitizePattern } from "./check.js";
 
@@ -26,14 +26,16 @@ function loadSdk() {
   return sdkPromise;
 }
 
-async function getModel(name) {
-  if (models[name]) return models[name];
+// low: 영상 화질을 낮춰 토큰을 1/3쯤만 쓴다 (시간 찾기용). 서버가 모르면 보통 화질로 돌아간다
+let lowOk = true;
+async function getModel(name, low = false) {
+  const k = name + (low ? ":low" : "");
+  if (models[k]) return models[k];
   const { m, ai } = await loadSdk();
-  models[name] = m.getGenerativeModel(ai, {
-    model: name,
-    generationConfig: { responseMimeType: "application/json", temperature: 0.2 },
-  }, { timeout: 175000 });
-  return models[name];
+  const generationConfig = { responseMimeType: "application/json", temperature: 0.2 };
+  if (low) generationConfig.mediaResolution = "MEDIA_RESOLUTION_LOW";
+  models[k] = m.getGenerativeModel(ai, { model: name, generationConfig }, { timeout: 175000 });
+  return models[k];
 }
 
 // 오류에서 HTTP 상태와 서버 메시지를 꺼낸다
@@ -45,7 +47,7 @@ export function errorInfo(e) {
   return { status, code: (e && e.code) || "", msg, detail };
 }
 
-const isSlow = (i) => i.status === 503 || i.status === 504 || /deadline|DEADLINE_EXCEEDED|overloaded|UNAVAILABLE|aborted/i.test(i.detail);
+export const isSlow = (i) => i.status === 503 || i.status === 504 || /deadline|DEADLINE_EXCEEDED|overloaded|UNAVAILABLE|aborted/i.test(i.detail);
 const isNetwork = (i) => !i.status && /fetch|network|Load failed|NetworkError|connection/i.test(i.msg);
 const isModelMissing = (i) => i.status === 404 || /not found|is not supported|unsupported model|does not exist/i.test(i.detail);
 
@@ -56,7 +58,8 @@ export function explainAiError(e) {
   if (/SERVICE_DISABLED|has not been used|api-not-enabled|not been enabled/i.test(i.detail)) return "Firebase AI Logic API가 아직 꺼져 있어. 콘솔에서 Gemini Developer API를 켜고 5분 뒤 다시 해줘" + raw;
   if (i.status === 401 || /app.?check/i.test(i.detail)) return "App Check(reCAPTCHA) 확인에 실패했어. 키·도메인을 확인하거나 몇 분 뒤 다시 해줘" + raw;
   if (i.status === 403) return "권한이 없대. AI Logic 설정이나 API 키 제한을 확인해줘" + raw;
-  if (i.status === 429 || /quota|RESOURCE_EXHAUSTED/i.test(i.detail)) return "사용량 한도에 걸렸어. 조금 뒤에 다시 해줘" + raw;
+  if ((i.status === 429 || /quota|RESOURCE_EXHAUSTED/i.test(i.detail)) && isDaily(i)) return "오늘 쓸 수 있는 양을 다 썼어. 매일 오후 5시(한국 시간)에 다시 채워져" + raw;
+  if (i.status === 429 || /quota|RESOURCE_EXHAUSTED/i.test(i.detail)) return "사용량 한도에 걸렸어. 영상은 토큰을 많이 써서 1분 한도에 잘 걸려. 1~2분 뒤에 다시 해줘 (오늘 한도를 다 쓴 거면 오후 5시에 풀려)" + raw;
   if (isModelMissing(i)) return "쓸 수 있는 모델을 찾지 못했어" + raw;
   if (isSlow(i)) return "영상이 길어서 제한 시간 안에 다 못 봤어. 잠시 뒤 다시 해줘 (구간을 나눠서 다시 시도했는데도 실패)" + raw;
   if (i.status === 400) return "요청을 거절했어. 영상이 공개(또는 일부 공개)인지 확인해줘" + raw;
@@ -65,20 +68,37 @@ export function explainAiError(e) {
 }
 
 // 모델 후보를 차례로 시도한다. '모델 없음'일 때만 다음 후보로.
-async function generate(parts) {
+// 사용량 한도(429) 중 '분당' 한도는 잠깐 기다리면 풀린다 → 서버가 알려준 만큼(최대 70초) 기다렸다 2번까지 다시
+const isDaily = (i) => /PerDay|per day|daily/i.test(i.detail);
+function retryDelay(i) {
+  const m = i.detail.match(/retryDelay\W+(\d+(?:\.\d+)?)s/) || i.detail.match(/retry in (\d+(?:\.\d+)?)\s*s/i);
+  return m ? Math.ceil(+m[1]) : 40;
+}
+async function generate(parts, opts = {}) {
   // AI가 일하는 동안엔 새 버전 새로고침을 미룬다 (app.js checkUpdate)
   globalThis.__cnBusy = (globalThis.__cnBusy || 0) + 1;
-  try { return await generateInner(parts); }
-  finally { globalThis.__cnBusy--; }
+  try {
+    for (let tries = 0; ; tries++) {
+      try { return await generateInner(parts, opts); }
+      catch (e) {
+        const i = errorInfo(e);
+        if (opts.low && lowOk && i.status === 400 && /media_?resolution/i.test(i.detail)) { lowOk = false; continue; }
+        if (i.status !== 429 || isDaily(i) || tries >= 2) throw e;
+        const sec = Math.min(70, retryDelay(i) + 2);
+        if (opts.onWait) opts.onWait(sec);
+        await new Promise((ok) => setTimeout(ok, sec * 1000));
+      }
+    }
+  } finally { globalThis.__cnBusy--; }
 }
-async function generateInner(parts) {
+async function generateInner(parts, opts = {}) {
   let saved = null;
   try { saved = localStorage.getItem("cn:model"); } catch {}
   const order = saved && AI_MODELS.includes(saved) ? [saved, ...AI_MODELS.filter((x) => x !== saved)] : AI_MODELS;
   let last;
   for (const name of order) {
     try {
-      const model = await getModel(name);
+      const model = await getModel(name, !!opts.low && lowOk);
       let res;
       try { res = await model.generateContent(parts); }
       catch (e) {
@@ -114,10 +134,10 @@ export async function pingAi() {
 }
 
 // ---- 영상 분석 ----
-const SEG = 8 * 60;      // 구간 길이(초)
-const GUESS = 45 * 60;   // 길이를 모를 때 가정하는 영상 길이
+export const SEG = 8 * 60;      // 구간 길이(초)
+export const GUESS = 45 * 60;   // 길이를 모를 때 가정하는 영상 길이
 
-function splitRange(start, end, size) {
+export function splitRange(start, end, size) {
   const out = [];
   for (let t = start; t < end; t += size) out.push([t, Math.min(end, t + size)]);
   // 마지막 구간이 너무 짧으면 앞 구간에 붙인다
@@ -128,29 +148,29 @@ function splitRange(start, end, size) {
   return out;
 }
 
-const videoPart = (url, range) => {
+export const videoPart = (url, range) => {
   const part = { fileData: { mimeType: "video/mp4", fileUri: url } };
   if (range) part.videoMetadata = { startOffset: `${range[0]}s`, endOffset: `${range[1]}s` };
   return part;
 };
 
-async function ask(parts) {
-  const { res, model } = await generate(parts);
+export async function ask(parts, opts = {}) {
+  const { res, model } = await generate(parts, opts);
   return { raw: parseJsonLoose(res.response.text()), tokens: (res.response.usageMetadata && res.response.usageMetadata.totalTokenCount) || 0, model };
 }
 
 // 구간 하나 분석. 시간 초과면 한 번 더, 그래도 안 되면 반으로 쪼갠다.
 // mk(range, done): 지시문 만들기 (done = 이 구간에서 먼저 끝난 결과들). 결과마다 range를 붙여 돌려준다
-async function askSegment(url, range, mk, depth = 0, done = []) {
+export async function askSegment(url, range, mk, depth = 0, done = [], opts = {}) {
   for (let attempt = 0; attempt < 2; attempt++) {
-    try { return [{ ...(await ask([videoPart(url, range), { text: mk(range, done) }])), range }]; }
+    try { return [{ ...(await ask([videoPart(url, range), { text: mk(range, done) }], opts)), range }]; }
     catch (e) {
       if (!isSlow(errorInfo(e))) throw e;
       if (attempt === 0) continue;
       if (depth >= 2 || range[1] - range[0] < 180) throw e;
       const mid = Math.round((range[0] + range[1]) / 2);
-      const first = await askSegment(url, [range[0], mid], mk, depth + 1, done);
-      const second = await askSegment(url, [mid, range[1]], mk, depth + 1, done.concat(first));
+      const first = await askSegment(url, [range[0], mid], mk, depth + 1, done, opts);
+      const second = await askSegment(url, [mid, range[1]], mk, depth + 1, done.concat(first), opts);
       return first.concat(second);
     }
   }
@@ -213,6 +233,7 @@ export function mergeParts(raws, ranges = []) {
 // 영상 하나를 분석해서 저장할 수 있는 도안(초안)으로 만든다.
 // 짧은 영상은 한 번에, 긴 영상은 8분 구간으로 나눠 차례로 본다.
 export async function analyzeVideo(videoId, onProgress = () => {}) {
+  const waitMsg = (sec) => onProgress(`1분 사용량 한도라 ${sec}초 기다렸다 이어서 할게…`);
   const url = `https://www.youtube.com/watch?v=${videoId}`;
   onProgress("영상 길이 확인 중…");
   const dur = await getDuration(videoId).catch(() => null);
@@ -220,7 +241,7 @@ export async function analyzeVideo(videoId, onProgress = () => {}) {
 
   if (dur && dur <= SEG * 1.25) {
     onProgress("영상 보는 중…");
-    try { results = [{ ...(await ask([videoPart(url), { text: buildPrompt() }])), range: null }]; }
+    try { results = [{ ...(await ask([videoPart(url), { text: buildPrompt() }], { onWait: waitMsg })), range: null }]; }
     catch (e) { if (!isSlow(errorInfo(e))) throw e; results = []; }
   }
   if (!results.length) {
@@ -230,7 +251,7 @@ export async function analyzeVideo(videoId, onProgress = () => {}) {
       const prev = results.flatMap((x) => x.raw.rows || []);
       const mk = (rg, done) => buildSegmentPrompt(i, segs.length, rg[0], rg[1], prev.concat(done.flatMap((x) => x.raw.rows || [])));
       try {
-        results.push(...await askSegment(url, segs[i], mk));
+        results.push(...await askSegment(url, segs[i], mk, 0, [], { onWait: waitMsg }));
       } catch (e) {
         // 길이를 몰라서 영상 끝을 넘긴 구간이면 거기서 멈춘다
         if (!dur && results.length && errorInfo(e).status === 400) break;
@@ -254,43 +275,3 @@ export async function analyzeVideo(videoId, onProgress = () => {}) {
 }
 
 // 이미 있는 도안의 줄마다 영상 시각(초)을 찾는다. 반환: { times: [t|null, ...], tokens }
-// knownDur: 이미 아는 영상 길이(초). 있으면 숨은 플레이어로 다시 재지 않는다 (광고 차단기가 막아도 괜찮게)
-export async function findTimes(videoId, rows, onProgress = () => {}, knownDur = null) {
-  const url = `https://www.youtube.com/watch?v=${videoId}`;
-  onProgress("영상 길이 확인 중…");
-  const dur = knownDur || await getDuration(videoId).catch(() => null);
-  let results = [];
-  if (dur && dur <= SEG * 1.25) {
-    onProgress("영상 보는 중…");
-    try { results = [{ ...(await ask([videoPart(url), { text: buildTimesPrompt(rows) }])), range: null }]; }
-    catch (e) { if (!isSlow(errorInfo(e))) throw e; }
-  }
-  if (!results.length) {
-    const segs = splitRange(0, dur || GUESS, SEG);
-    for (let i = 0; i < segs.length; i++) {
-      onProgress(`구간 ${i + 1}/${segs.length} 보는 중…`);
-      try { results.push(...await askSegment(url, segs[i], (rg) => buildTimesPrompt(rows, rg[0], rg[1]))); }
-      catch (e) { if (!dur && results.length && errorInfo(e).status === 400) break; throw e; }
-    }
-  }
-  const times = rows.map(() => null);
-  const pick = (o, ks) => { for (const k of ks) if (o && o[k] != null) return o[k]; return null; };
-  for (const x of results) {
-    // 답 모양이 조금 달라도 받아준다: {times:[...]}, [...], {"0": 30, ...}
-    const raw = x.raw;
-    let list = Array.isArray(raw) ? raw : raw && (raw.times || raw.rows || raw.result || raw.items);
-    if (!Array.isArray(list) && list && typeof list === "object") list = Object.entries(list).map(([i, t]) => ({ i, t }));
-    if (!Array.isArray(list)) list = [];
-    for (const it of list) {
-      // 줄 번호가 숫자가 아니면("1단") 줄 이름으로 찾는다
-      const iv = pick(it, ["i", "index", "idx", "row", "line", "n", "r", "name"]);
-      let i = Number(iv);
-      if (!Number.isInteger(i)) i = rows.findIndex((r) => String(r.r).trim() === String(iv).trim());
-      const t = fixTime(pick(it, ["t", "time", "start", "sec", "seconds", "timestamp", "startTime"]), x.range);
-      if (!Number.isInteger(i) || i < 0 || i >= rows.length || t == null) continue;
-      if (times[i] == null || t < times[i]) times[i] = t;
-    }
-  }
-  const sample = JSON.stringify(results.map((x) => x.range ? { 구간: x.range, 답: x.raw } : x.raw)).slice(0, 900);
-  return { times, tokens: results.reduce((a, x) => a + (x.tokens || 0), 0), sample };
-}
