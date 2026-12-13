@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>코바늘 노트 설정</title>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body data-view="setup">
+<div class="topline"><span class="brand">코바늘 노트 · 설정</span><a class="link" href="./" style="color:var(--band-ink)">앱으로</a></div>
+<main class="setup">
+  <h1>처음 설정</h1>
+
+  <section class="card">
+    <h2>1. 로그인 확인</h2>
+    <p id="who">확인 중…</p>
+    <button class="primary" id="loginBtn" hidden>Google로 로그인</button>
+  </section>
+
+  <section class="card">
+    <h2>2. 연결 확인</h2>
+    <p id="conn">로그인하면 확인할게.</p>
+  </section>
+
+  <section class="card">
+    <h2>3. 도안 불러오기</h2>
+    <p>patterns.json 파일을 고르면 검산한 뒤 Firebase에 저장해. 같은 도안은 덮어써서 여러 번 해도 괜찮아.</p>
+    <input type="file" id="file" accept=".json,application/json">
+    <ul id="report"></ul>
+    <button class="primary" id="saveBtn" hidden>저장하기</button>
+  </section>
+</main>
+<script type="module">
+import { watchUser, login, isAllowed } from "./js/fb.js";
+import { watchPatterns, savePatterns } from "./js/store.js";
+import { validate, safeId } from "./js/check.js";
+import { esc, toast } from "./js/ui.js";
+
+const $ = (s) => document.querySelector(s);
+let ready = null;
+
+$("#loginBtn").onclick = () => login().catch(() => toast("로그인 실패"));
+
+watchUser((u) => {
+  $("#loginBtn").hidden = !!u;
+  if (!u) { $("#who").textContent = "아직 로그인 안 했어."; return; }
+  $("#who").innerHTML = isAllowed(u)
+    ? `<span class="ok">✓ ${esc(u.email)} (허용된 계정)</span>`
+    : `<span class="bad">✗ ${esc(u.email)} 은 허용 목록에 없어. js/config.js와 보안 규칙의 이메일을 확인해줘.</span>`;
+  watchPatterns(
+    (v) => { $("#conn").innerHTML = `<span class="ok">✓ 데이터베이스 연결됨 · 저장된 도안 ${Object.keys(v).length}개</span>`; },
+    (e) => { $("#conn").innerHTML = `<span class="bad">✗ 읽기 거부됨 (${esc(e.code || e.message)}). 보안 규칙을 붙여넣었는지 확인해줘.</span>`; }
+  );
+});
+
+$("#file").onchange = async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  let list;
+  try { list = JSON.parse(await f.text()); } catch { return toast("JSON 파일이 아니야"); }
+  if (!Array.isArray(list)) list = [list];
+  const out = {};
+  const lines = list.map((p) => {
+    const problems = validate(p);
+    if (problems.length) return `<li class="bad">✗ ${esc(p && p.title)}: ${esc(problems.join(", "))}</li>`;
+    out[safeId(p.id || p.title)] = JSON.parse(JSON.stringify(p));
+    return `<li class="ok">✓ ${esc(p.title)} (${p.rows.length}줄)</li>`;
+  });
+  $("#report").innerHTML = lines.join("");
+  ready = Object.keys(out).length ? out : null;
+  $("#saveBtn").hidden = !ready;
+  $("#saveBtn").textContent = `도안 ${Object.keys(out).length}개 저장하기`;
+};
+
+$("#saveBtn").onclick = async () => {
+  if (!ready) return;
+  try { await savePatterns(ready); toast("저장했어!"); $("#saveBtn").hidden = true; }
+  catch (e) { toast("저장 실패: 권한을 확인해줘"); console.error(e); }
+};
+</script>
+</body>
+</html>

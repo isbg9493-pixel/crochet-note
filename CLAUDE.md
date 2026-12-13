@@ -1,0 +1,91 @@
+# crochet-note 규칙집
+
+코바늘 중급자(아내)를 위한 개인용 웹앱. 아이패드(가로)와 아이폰에서 같은 작품을 이어서 센다.
+배포: GitHub Pages (https://isbg9493-pixel.github.io/crochet-note/) · 데이터: Firebase Realtime DB.
+
+## 절대 규칙
+1. **도안 데이터는 저장소에 넣지 않는다.** 영상에서 뽑은 도안은 영상 제작자의 것이라 공개 저장소에 올리지 않는다. Firebase(로그인한 두 계정만 읽기 가능)에만 둔다. 샘플 JSON은 setup.html로 불러온다.
+2. 빌드 도구 없음. ES 모듈 + CDN(Firebase 11.10.0 gstatic)만 쓴다. 파일을 열면 바로 돌아가야 한다.
+3. 외부에서 온 값(도안 텍스트, 작품 이름, 영상 제목)은 항상 `textContent` 또는 `esc()`로 넣는다. `innerHTML`에 그대로 넣지 않는다.
+4. 코드는 역할별 파일로 나눈다. 한 파일이 300줄을 넘으면 나눌 곳을 찾는다.
+5. 수정할 때는 파일 전체를 다시 쓰는 대신 필요한 부분만 고치고, 고친 뒤 `node --check`로 문법 검사.
+
+## 파일 구조
+```
+index.html          앱 껍데기 (뷰 컨테이너)
+setup.html          처음 설정: 도안 JSON 불러오기, 연결 확인
+database.rules.json 보안 규칙 (Firebase 콘솔에 붙여넣기)
+css/tokens.css      디자인 토큰 (색·글자·간격)
+css/app.css         화면 스타일
+js/config.js        firebaseConfig, 허용 이메일
+js/fb.js            Firebase 초기화·로그인 (팝업 → 실패 시 리다이렉트)
+js/store.js         DB 읽기·쓰기 (patterns, projects)
+js/counter.js       카운터 순수 로직 (DOM 없음, node로 테스트 가능)
+js/check.js         도안 검산 엔진 (순수 로직)
+js/video.js         유튜브 플레이어 (-5초, 배속, A-B 반복)
+js/ui.js            공통 UI 도우미 (esc, toast, 화면 켜짐)
+js/views/list.js    작품 목록·새 작품
+js/views/work.js    작업 화면 (도안 + 카운터 + 영상)
+js/app.js           진입점, 라우팅(#list, #work-<id>)
+tests/counter.test.mjs  node로 돌리는 로직 테스트
+```
+
+## 데이터 구조 (Realtime DB)
+```
+/patterns/{patternId}
+  title, kind, level, url, yarn, hook, shape, size, note
+  rows: [{ r, do, n|null, pat?, loop?, unit?, calc? }]
+  check: [], unsure: []
+/projects/{projectId}
+  title, patternId|null, videoUrl|null, createdAt
+  state: { row, count, done, stepRows, totalRows, updatedAt, device }
+  history: [ 최근 상태 20개 ]   ← 되돌리기용
+```
+- `row`: 도안에서 지금 줄 번호(0부터). 도안 없는 자유 카운터는 0 고정.
+- `count`: 지금 단에서 뜬 코 수.
+- `stepRows`: 반복 줄(loop)에서 이 줄을 몇 단째 뜨는지.
+- `totalRows`: 작품 전체에서 완료한 단 수.
+
+## 상태 흐름
+```
+로그인 안 됨 ──Google 로그인──▶ 허용 이메일? ──아니오──▶ "접근 권한 없음" 화면
+                                    │예
+                                    ▼
+                               작품 목록(#list)
+             ┌── 새 작품: 도안 고르기 or 자유 카운터 + (선택) 영상 주소
+             ▼
+       작업 화면(#work-<id>)  모드: 작품(도안 크게) ↔ 따라뜨기(영상 크게)
+             │  +1 / -1 / 단 완료 / 다음 줄 / 되돌리기
+             │  단 완료: count==n 이면 통과, 다르면 "목표 n코인데 m코야" 확인 후 진행
+             │          loop 줄이면 stepRows+1 하고 같은 줄 유지, 아니면 다음 줄로
+             ▼
+       마지막 줄 완료 → 완성 표시
+```
+
+## 화면 규칙 (UX)
+- 오른손잡이 기준 +1 버튼은 오른쪽 기둥 전체. 최소 높이 40vh. 화면 어디를 대충 쳐도 맞게.
+- −1, 단 완료, 되돌리기는 작게, +1에서 떨어진 곳에.
+- 블루투스 리모컨: Space·Enter·→·PageDown = +1, ←·PageUp·Backspace = −1, `n` = 단 완료.
+- 폰 세로(폭 700px 미만): 카운터 전용 모드. 도안은 위쪽 한 줄 요약만.
+- 작업 화면에 있는 동안 Wake Lock으로 화면 켜짐 유지. 탭이 다시 보이면 재요청.
+- 글자 최소 13px, 터치 대상 최소 44px, 숫자는 tabular-nums.
+
+## 엣지케이스 체크리스트
+- [ ] 두 기기에서 동시에 누름 → 쓰기는 `runTransaction`으로 count 증가 (덮어쓰기 금지)
+- [ ] 오프라인에서 누름 → Firebase 로컬 캐시가 나중에 반영. 화면엔 즉시 표시
+- [ ] count가 0일 때 −1 → 무시
+- [ ] 목표보다 많이 셈 → 숫자 주황색 + "목표 초과" 표시, 막지는 않음
+- [ ] 도안이 삭제된 작품 → 자유 카운터로 열고 안내
+- [ ] 영상 주소가 유튜브가 아님 → 저장 전에 거절
+- [ ] 로그인 팝업이 막힘(사파리/홈화면 앱) → 리다이렉트로 재시도
+- [ ] 되돌리기 기록은 20개까지만 (DB 크기 관리)
+- [ ] 허용 안 된 계정 → 규칙에서 막히고 화면에 안내
+
+## 디자인 시스템 (css/tokens.css)
+- 주색 플럼 `#3b1f4a`, 강조 코럴 `#ff6b4a`, 형광펜 `#ffe3a3`
+- 제목 Gowun Dodum, 본문 Noto Sans KR
+- 다크 모드는 `prefers-color-scheme`로 자동
+
+## 다음 단계 (아직 안 함)
+- 영상 주소 → Gemini(Firebase AI Logic)로 도안 추출, check.js로 검산 후 저장. 같은 영상 ID는 다시 분석하지 않음.
+- 도안 편집 화면

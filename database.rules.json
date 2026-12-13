@@ -1,0 +1,20 @@
+{
+  "rules": {
+    ".read": "auth != null && auth.token.email_verified == true && (auth.token.email == 'isbg9493@gmail.com' || auth.token.email == 'lsa7471@gmail.com')",
+    ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'isbg9493@gmail.com' || auth.token.email == 'lsa7471@gmail.com')",
+    "patterns": {
+      "$pid": {
+        ".validate": "newData.hasChildren(['title', 'rows'])"
+      }
+    },
+    "projects": {
+      "$id": {
+        ".validate": "newData.hasChildren(['title', 'createdAt'])",
+        "state": {
+          "count": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+          "row": { ".validate": "newData.isNumber() && newData.val() >= 0" }
+        }
+      }
+    }
+  }
+}

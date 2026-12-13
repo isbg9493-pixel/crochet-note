@@ -1,0 +1,20 @@
+:root{
+  color-scheme:light dark;
+  --plum:#3b1f4a;
+  --coral:#ff6b4a;
+  --coral-ink:#2a0d05;
+  --bg:light-dark(#ffffff,#1c1222);
+  --surface:light-dark(#f6eff7,#271a2e);
+  --ink:light-dark(#2a1630,#f3eaf5);
+  --soft:light-dark(#6f5a74,#bfaec4);
+  --line:light-dark(#eadfec,#3a2943);
+  --band:light-dark(#3b1f4a,#2a1535);
+  --band-ink:#fbeefc;
+  --hl:light-dark(#ffe3a3,#5a4316);
+  --ok:light-dark(#1f8a5b,#5fd39a);
+  --warn:light-dark(#c2410c,#ffb08f);
+  --tap:light-dark(#ffe1d8,#4a2219);
+  --radius:14px;
+  --font-title:"Gowun Dodum","Noto Sans KR",system-ui,sans-serif;
+  --font-body:"Noto Sans KR",system-ui,-apple-system,sans-serif;
+}

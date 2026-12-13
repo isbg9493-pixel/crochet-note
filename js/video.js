@@ -1,0 +1,75 @@
+// 유튜브 플레이어: -5초, 배속, A-B 구간 반복
+export function youtubeId(url) {
+  if (!url) return null;
+  try {
+    const u = new URL(String(url).trim());
+    const host = u.hostname.replace(/^www\.|^m\./, "");
+    let id = null;
+    if (host === "youtu.be") id = u.pathname.slice(1).split("/")[0];
+    else if (host === "youtube.com" || host === "youtube-nocookie.com") {
+      if (u.pathname === "/watch") id = u.searchParams.get("v");
+      else {
+        const m = u.pathname.match(/^\/(?:shorts|embed|live)\/([^/?]+)/);
+        id = m && m[1];
+      }
+    }
+    return id && /^[\w-]{11}$/.test(id) ? id : null;
+  } catch { return null; }
+}
+
+let apiPromise = null;
+function loadApi() {
+  if (window.YT && window.YT.Player) return Promise.resolve();
+  if (apiPromise) return apiPromise;
+  apiPromise = new Promise((resolve, reject) => {
+    const prev = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => { prev && prev(); resolve(); };
+    const s = document.createElement("script");
+    s.src = "https://www.youtube.com/iframe_api";
+    s.onerror = () => { apiPromise = null; reject(new Error("유튜브를 불러오지 못했어")); };
+    document.head.appendChild(s);
+  });
+  return apiPromise;
+}
+
+const SPEEDS = [1, 0.75, 0.5];
+
+// host: 플레이어가 들어갈 요소. 반환: { back5, cycleSpeed, toggleAB, destroy, onChange }
+export async function mountPlayer(host, id) {
+  await loadApi();
+  const el = document.createElement("div");
+  host.replaceChildren(el);
+  let player;
+  await new Promise((resolve) => {
+    player = new window.YT.Player(el, {
+      videoId: id,
+      playerVars: { playsinline: 1, rel: 0, modestbranding: 1 },
+      events: { onReady: resolve },
+    });
+  });
+  let speedIdx = 0;
+  let a = null;
+  let b = null;
+  let listener = () => {};
+  const timer = setInterval(() => {
+    if (a != null && b != null && player.getCurrentTime && player.getCurrentTime() >= b) player.seekTo(a, true);
+  }, 300);
+  const state = () => ({ speed: SPEEDS[speedIdx], a, b });
+  return {
+    back5() { player.seekTo(Math.max(0, player.getCurrentTime() - 5), true); },
+    cycleSpeed() {
+      speedIdx = (speedIdx + 1) % SPEEDS.length;
+      player.setPlaybackRate(SPEEDS[speedIdx]);
+      listener(state());
+    },
+    toggleAB() {
+      const t = player.getCurrentTime();
+      if (a == null) a = t;
+      else if (b == null) b = t > a ? t : (a = t, null);
+      else { a = null; b = null; }
+      listener(state());
+    },
+    onChange(fn) { listener = fn; fn(state()); },
+    destroy() { clearInterval(timer); try { player.destroy(); } catch {} },
+  };
+}
