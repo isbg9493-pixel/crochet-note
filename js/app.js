@@ -2,6 +2,8 @@
 import { watchUser, login, logout, isAllowed } from "./fb.js";
 import { mountList } from "./views/list.js";
 import { mountWork } from "./views/work.js";
+import { mountLibrary } from "./views/library.js";
+import { mountEditor } from "./views/editor.js";
 import { esc, toast } from "./ui.js";
 
 const root = document.getElementById("app");
@@ -23,9 +25,12 @@ function route() {
   if (!user) return showLogin();
   if (!isAllowed(user)) return showDenied();
   const h = location.hash.slice(1);
-  const m = h.match(/^work-([\w-]+)$/);
-  document.body.dataset.view = m ? "work" : "list";
-  unmount = m ? mountWork(root, m[1], { go }) : mountList(root, { go });
+  const w = h.match(/^work-([\w-]+)$/);
+  const ed = h.match(/^edit-([\w-]+)$/);
+  if (w) { document.body.dataset.view = "work"; unmount = mountWork(root, w[1], { go }); }
+  else if (ed) { document.body.dataset.view = "edit"; unmount = mountEditor(root, ed[1], { go }); }
+  else if (h === "patterns") { document.body.dataset.view = "list"; unmount = mountLibrary(root, { go }); }
+  else { document.body.dataset.view = "list"; unmount = mountList(root, { go }); }
 }
 
 function showLogin() {

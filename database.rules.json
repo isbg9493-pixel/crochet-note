@@ -7,6 +7,9 @@
         ".validate": "newData.hasChildren(['title', 'rows'])"
       }
     },
+    "videoIndex": {
+      "$vid": { ".validate": "newData.isString()" }
+    },
     "projects": {
       "$id": {
         ".validate": "newData.hasChildren(['title', 'createdAt'])",

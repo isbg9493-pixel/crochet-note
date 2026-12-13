@@ -1,3 +1,5 @@
+import { checkChart } from "./chart.js";
+
 // 도안 검산 엔진 (순수 로직). Gemini가 뽑은 도안도 이걸로 걸러낸다.
 
 // 숫자가 있는 줄끼리 이전 대비 증감을 계산한다.
@@ -45,4 +47,60 @@ export function validate(pattern) {
 // DB 키로 쓸 수 있는 id
 export function safeId(s) {
   return String(s || "").toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "p" + Date.now();
+}
+
+// AI나 파일에서 온 도안을 앱이 믿을 수 있는 모양으로 정리한다.
+// 기호 도안이 검산에 실패하면 버리고 unsure에 이유를 남긴다.
+const str = (v, max = 200) => (v == null ? "" : String(v).replace(/\s+/g, " ").trim().slice(0, max));
+
+export function sanitizePattern(raw) {
+  const src = raw && typeof raw === "object" ? raw : {};
+  const p = {
+    title: str(src.title, 60) || "새 도안",
+    kind: str(src.kind, 20),
+    level: str(src.level, 20),
+    yarn: str(src.yarn, 80) || "확인 필요",
+    hook: str(src.hook, 40) || "확인 필요",
+    size: str(src.size, 60),
+    shape: str(src.shape, 60),
+    note: str(src.note, 200),
+    url: str(src.url, 200),
+    rows: [],
+    check: [],
+    unsure: [],
+  };
+  const rows = Array.isArray(src.rows) ? src.rows.slice(0, 200) : [];
+  p.rows = rows.map((r, i) => {
+    r = r && typeof r === "object" ? r : {};
+    const n = Number(r.n);
+    const o = { r: str(r.r, 30) || `${i + 1}단`, do: str(r.do, 400) || "(내용 없음)", n: Number.isInteger(n) && n > 0 ? n : null };
+    if (r.loop) o.loop = str(r.loop, 20);
+    if (r.pat === true) o.pat = true;
+    if (r.calc === true) o.calc = true;
+    if (r.unit) o.unit = str(r.unit, 10);
+    return o;
+  });
+  p.unsure = (Array.isArray(src.unsure) ? src.unsure : []).map((u) => str(u, 200)).filter(Boolean).slice(0, 30);
+  p.check = (Array.isArray(src.check) ? src.check : []).map((u) => str(u, 200)).filter(Boolean).slice(0, 30);
+
+  const ch = src.chart;
+  if (ch && typeof ch === "object" && ["round", "oval", "flat"].includes(ch.type) && Array.isArray(ch.rounds) && ch.rounds.length) {
+    const c = { type: ch.type, rounds: [] };
+    if (Number.isInteger(ch.chain) && ch.chain > 0 && ch.chain < 400) c.chain = ch.chain;
+    if (ch.center === "mr") c.center = "mr";
+    c.rounds = ch.rounds.slice(0, 200).map((rd) => {
+      const o = { row: Number.isInteger(rd && rd.row) ? rd.row : -1 };
+      if (Number.isInteger(rd.step) && rd.step >= 0) o.step = rd.step;
+      if (rd.seq) o.seq = str(rd.seq, 2000);
+      if (rd.end) o.end = str(rd.end, 400);
+      if (Number.isInteger(rd.side) && rd.side >= 0) o.side = rd.side;
+      if (rd.sideSt) o.sideSt = str(rd.sideSt, 10);
+      return o;
+    });
+    const probs = checkChart({ ...p, chart: c });
+    if (probs.length) p.unsure.push("기호 도안은 코수가 맞지 않아서 뺐어: " + probs.slice(0, 2).join(" / "));
+    else p.chart = c;
+  }
+  if (!p.rows.length) p.unsure.push("영상에서 단 정보를 찾지 못했어. 직접 채워줘");
+  return p;
 }

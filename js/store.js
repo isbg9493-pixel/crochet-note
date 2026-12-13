@@ -19,6 +19,21 @@ export async function savePatterns(map) {
   await update(ref(db, "patterns"), map);
 }
 
+// 도안 하나 저장 (통째로 교체). undefined 값은 DB가 거부하므로 JSON으로 한 번 걸러낸다.
+export const savePattern = (id, p) => set(ref(db, `patterns/${id}`), JSON.parse(JSON.stringify(p)));
+export const newPatternId = () => push(ref(db, "patterns")).key;
+
+export async function deletePattern(id) {
+  const p = await getPattern(id);
+  const vid = p && p.source && p.source.videoId;
+  await remove(ref(db, `patterns/${id}`));
+  if (vid) await remove(ref(db, `videoIndex/${vid}`));
+}
+
+// 같은 영상을 두 번 분석하지 않도록: 영상 ID → 도안 ID
+export const getVideoIndex = async (vid) => (await get(ref(db, `videoIndex/${vid}`))).val();
+export const setVideoIndex = (vid, patternId) => set(ref(db, `videoIndex/${vid}`), patternId);
+
 export async function createProject({ title, patternId, videoUrl }) {
   const r = push(ref(db, "projects"));
   await set(r, {

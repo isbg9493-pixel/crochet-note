@@ -4,7 +4,7 @@ import { renderChart, legend, STITCH } from "../chart.js";
 
 const ZOOMS = [0, 1, 1.5, 2, 3]; // 0 = 화면 맞춤
 
-export function createDocPanel(el, { onJump }) {
+export function createDocPanel(el, { onJump, onEdit }) {
   let pattern = null;
   let state = null;
   let view = ss("cn:docview") || "text";
@@ -25,6 +25,7 @@ export function createDocPanel(el, { onJump }) {
       const k = st.dataset.k != null ? `${+st.dataset.k + 1}단 ${+st.dataset.i + 1}번째 · ` : "";
       return toast(`${k}${info ? info.name : st.dataset.t}`);
     }
+    if (e.target.closest("#docEdit")) return onEdit && onEdit();
     const row = e.target.closest("button[data-i]");
     if (row) onJump(+row.dataset.i);
   });
@@ -37,7 +38,7 @@ export function createDocPanel(el, { onJump }) {
     }
     const hasChart = !!pattern.chart;
     if (!hasChart) view = "text";
-    const head = `<div class="doc-head"><h2>${esc(pattern.title)}</h2><span>${esc([pattern.hook, pattern.yarn].filter(Boolean).join(" · "))}</span></div>
+    const head = `<div class="doc-head"><h2>${esc(pattern.title)}</h2><span>${esc([pattern.hook, pattern.yarn].filter(Boolean).join(" · "))}</span><button class="ghost sm" id="docEdit">도안 고치기</button></div>
       <div class="doc-tabs">
         <div class="seg2" role="group" aria-label="도안 보기">
           <button data-view="text" aria-pressed="${view === "text"}">글 도안</button>

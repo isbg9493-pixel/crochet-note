@@ -27,7 +27,11 @@ js/video.js         유튜브 플레이어 (-5초, 배속, A-B 반복)
 js/ui.js            공통 UI 도우미 (esc, toast, 화면 켜짐)
 js/views/list.js    작품 목록·새 작품
 js/views/work.js    작업 화면 (도안 + 카운터 + 영상)
-js/views/doc.js     도안 패널: 글 도안 ↔ 기호 도안, 확대, 기호 누르면 이름
+js/views/doc.js     도안 패널: 글 도안 ↔ 기호 도안, 확대, 기호 누르면 이름, '도안 고치기'
+js/views/library.js 도안 목록(#patterns): 영상으로 도안 만들기, 빈 도안, 삭제
+js/views/editor.js  도안 편집(#edit-<id>): 정보·줄 편집, 실시간 검산, 기호 JSON 미리보기, 영상 보며 고치기, 다시 분석
+js/ai.js            Gemini(Firebase AI Logic) 호출, App Check(reCAPTCHA Enterprise), 오류 설명
+js/prompt.js        도안 추출 지시문 (문자열 연결로 작성)
 js/app.js           진입점, 라우팅(#list, #work-<id>)
 tests/counter.test.mjs  node로 돌리는 로직 테스트
 ```
@@ -46,6 +50,9 @@ tests/counter.test.mjs  node로 돌리는 로직 테스트
 - 타원은 end(양 끝 세트)와 side(직선 코수)로 쓰고, 엔진이 끝→아래→끝→위 순서로 조립.
 - `checkChart()`가 (1) 기호 코수 = 도안 n, (2) 이번 단이 쓰는 코 = 앞 단이 만든 코를 검사. 통과 못 하면 저장 안 함.
 ```
+/videoIndex/{유튜브ID} = patternId   ← 같은 영상 다시 분석 방지
+/patterns/{id}.draft = true          ← AI 초안. 편집 화면에서 저장하면 false
+/patterns/{id}.source = { videoId, model, at, tokens }
 /projects/{projectId}
   title, patternId|null, videoUrl|null, createdAt
   state: { row, count, done, stepRows, totalRows, updatedAt, device }
@@ -97,7 +104,13 @@ tests/counter.test.mjs  node로 돌리는 로직 테스트
 - 제목 Gowun Dodum, 본문 Noto Sans KR
 - 다크 모드는 `prefers-color-scheme`로 자동
 
+## 영상 → 도안 흐름
+도안 목록에서 주소 입력 → videoIndex 확인(있으면 그 도안 열기) → `analyzeVideo()` → `sanitizePattern()`
+(기호 도안이 검산 실패하면 빼고 unsure에 이유) → draft로 저장 → 편집 화면에서 사람이 확인·저장.
+- 모델은 config.js `AI_MODEL`, App Check 키는 `RECAPTCHA_SITE_KEY` (비면 App Check 없이 호출)
+- AI SDK는 처음 쓸 때 동적 import (앱 첫 로딩에 안 끼게)
+- 편집 화면은 줄을 옮기거나 지워도 기호 도안의 row 번호를 줄 키(rk)로 따라가게 해서 어긋나지 않는다
+
 ## 다음 단계 (아직 안 함)
 - 몸판 무늬(스파이크·버블·니트 스티치) 기호 추가 → 새 기호 정의 필요
-- 영상 주소 → Gemini(Firebase AI Logic)로 도안 추출, check.js로 검산 후 저장. 같은 영상 ID는 다시 분석하지 않음.
-- 도안 편집 화면
+- App Check 적용(Enforce) 켜기: 실제 호출이 잘 되는 걸 확인한 다음

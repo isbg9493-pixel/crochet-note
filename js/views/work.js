@@ -85,6 +85,11 @@ export function mountWork(root, id, { go }) {
     paintSeg();
   };
   const docPanel = createDocPanel(q("#doc"), {
+    onEdit: () => {
+      if (!project || !project.patternId) return;
+      try { sessionStorage.setItem("cn:back", `work-${id}`); } catch {}
+      go(`edit-${project.patternId}`);
+    },
     onJump: async (i) => {
       if (!pattern || !project) return;
       const s = C.normalize(project.state);

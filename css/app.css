@@ -151,3 +151,45 @@ svg.chart.mini .st{stroke-width:1.8}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 0 0;padding:0;list-style:none;font-size:14px;color:var(--soft)}
 .legend li{display:flex;align-items:center;gap:6px}
 .chart-note{font-size:13px;color:var(--soft);margin:8px 0 0}
+
+/* 도안 목록·편집 */
+.hint{font-size:13px;color:var(--soft);margin:0}
+.progress{display:flex;align-items:center;gap:10px;color:var(--ink);font-weight:500}
+.spin{width:18px;height:18px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--coral);animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.doc-head #docEdit{margin-left:auto}
+textarea{font:inherit;font-size:16px;width:100%;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:8px 10px;resize:vertical}
+textarea.bad{border-color:var(--warn)}
+.editor{min-height:100dvh;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+body[data-view=edit] .topline{display:none}
+.ed-body{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;padding:14px 16px 60px;align-items:start}
+.ed-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.ed-meta label{display:grid;gap:2px}
+.ed-meta label span{font-size:13px;color:var(--soft)}
+.ed-meta label.wide{grid-column:1/-1}
+.ed-meta input{min-height:44px}
+.ed-rows-head{display:flex;justify-content:space-between;align-items:center;margin:18px 0 8px}
+.ed-rows-head h2{font-size:22px}
+.ed-rows{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.erow{border:1px solid var(--line);border-radius:12px;padding:8px;display:grid;gap:6px;background:var(--bg)}
+.erow.warn{border-color:var(--warn)}
+.erow-top{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.erow .idx{font-size:13px;color:var(--soft);width:1.6em;text-align:right}
+.erow input{min-height:40px;padding:0 8px}
+.erow .er{width:7.5em;font-weight:700}
+.erow .en{width:5em;text-align:right;font-variant-numeric:tabular-nums}
+.erow .el{width:8em}
+.erow .ep{display:flex;align-items:center;gap:4px;font-size:14px;color:var(--soft)}
+.erow .ep input{width:20px;min-height:20px}
+.emove{margin-left:auto;display:flex;gap:2px}
+.emove button{min-height:36px;min-width:36px;padding:0 8px}
+.ed-side{display:grid;gap:12px;position:sticky;top:10px}
+.ed-side h3{margin:0 0 6px;font-size:16px}
+.ed-side .video{border-radius:var(--radius)}
+.ed-side .frame{max-height:none}
+.checks{margin:0;padding-left:1.1em;font-size:14px}
+.checks li.ok{color:var(--ok)}
+.checks li.bad{color:var(--warn)}
+details.card summary{cursor:pointer;font-weight:700;min-height:32px}
+.chart-wrap.mini-prev{max-height:40vh;margin-top:8px}
+@media (max-width:860px){.ed-body{grid-template-columns:minmax(0,1fr)}.ed-side{position:static}}

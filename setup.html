@@ -31,6 +31,12 @@
     <ul id="report"></ul>
     <button class="primary" id="saveBtn" hidden>저장하기</button>
   </section>
+  <section class="card">
+    <h2>4. Gemini(영상 분석) 연결 확인</h2>
+    <p>Firebase 콘솔에서 AI Logic을 켠 다음 눌러봐. 아주 짧은 질문 하나만 보내서 토큰은 거의 안 써.</p>
+    <button class="primary" id="aiBtn">연결 확인</button>
+    <p id="aiRes"></p>
+  </section>
 </main>
 <script type="module">
 import { watchUser, login, isAllowed } from "./js/fb.js";
@@ -74,6 +80,19 @@ $("#file").onchange = async (e) => {
   ready = Object.keys(out).length ? out : null;
   $("#saveBtn").hidden = !ready;
   $("#saveBtn").textContent = `도안 ${Object.keys(out).length}개 저장하기`;
+};
+
+$("#aiBtn").onclick = async () => {
+  $("#aiRes").textContent = "확인 중…";
+  try {
+    const { pingAi } = await import("./js/ai.js");
+    const r = await pingAi();
+    $("#aiRes").innerHTML = r && r.ok ? '<span class="ok">✓ Gemini 연결됨. 영상 분석을 쓸 수 있어.</span>' : '<span class="bad">답은 왔는데 형식이 이상해. 다시 눌러봐.</span>';
+  } catch (e) {
+    console.error(e);
+    const { explainAiError } = await import("./js/ai.js").catch(() => ({ explainAiError: (x) => String(x) }));
+    $("#aiRes").innerHTML = `<span class="bad">✗ ${esc(explainAiError(e))}</span>`;
+  }
 };
 
 $("#saveBtn").onclick = async () => {

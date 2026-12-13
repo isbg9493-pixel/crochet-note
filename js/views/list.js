@@ -10,7 +10,7 @@ export function mountList(root, { go }) {
     <section class="list">
       <div class="list-head">
         <h1>내 작품</h1>
-        <button class="primary" id="newBtn">새 작품</button>
+        <div class="row"><button class="ghost" id="libBtn">도안</button><button class="primary" id="newBtn">새 작품</button></div>
       </div>
       <form id="newForm" class="card new" hidden>
         <label><span>작품 이름</span><input id="nTitle" required maxlength="40" placeholder="라탄 크로스백 베이지"></label>
@@ -27,6 +27,7 @@ export function mountList(root, { go }) {
   const sel = root.querySelector("#nPattern");
   const err = root.querySelector("#nErr");
 
+  root.querySelector("#libBtn").onclick = () => go("patterns");
   root.querySelector("#newBtn").onclick = () => { form.hidden = false; root.querySelector("#nTitle").focus(); };
   root.querySelector("#nCancel").onclick = () => { form.hidden = true; form.reset(); err.hidden = true; };
 
