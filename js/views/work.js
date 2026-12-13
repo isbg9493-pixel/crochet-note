@@ -5,7 +5,7 @@ import { openNote } from "./notes.js";
 import * as C from "../counter.js";
 import { esc, toast, ask, promptText, keepAwake, explain } from "../ui.js";
 import { friendly, GLOSSARY } from "../terms.js";
-import { youtubeId, mountPlayer } from "../video.js";
+import { youtubeId, mountPlayer, fmtTime } from "../video.js";
 import { createDocPanel } from "./doc.js";
 
 export function mountWork(root, id, { go }) {
@@ -47,7 +47,7 @@ export function mountWork(root, id, { go }) {
             <div class="now-top"><span id="rowName">–</span><span id="stepInfo"></span></div>
             <p class="now-do" id="rowDo"></p>
             <div class="num"><b id="count">0</b><span id="target"></span>
-              <span class="rowbtns"><button class="ghost sm" id="prev">이전 줄</button><button class="ghost sm" id="next">다음 줄로</button></span></div>
+              <span class="rowbtns"><button class="ghost sm" id="rowVid" hidden>▶ 이 단 영상</button><button class="ghost sm" id="prev">이전 줄</button><button class="ghost sm" id="next">다음 줄로</button></span></div>
             <div class="meter"><i id="bar"></i></div>
           </div>
           <button class="plus" id="plus" aria-label="한 코 더하기">+1<small>어디든 탭 · 리모컨 OK</small></button>
@@ -110,6 +110,10 @@ export function mountWork(root, id, { go }) {
   q("#complete").onclick = complete;
   q("#undoBtn").onclick = () => undo(id).then((r) => { if (!r.committed) toast("되돌릴 기록이 없어"); });
   q("#next").onclick = () => run((s) => C.nextRow(s, pattern));
+  q("#rowVid").onclick = () => {
+    const r = C.currentRow(C.normalize(project && project.state), pattern);
+    if (r && r.t != null) seekTo(r.t);
+  };
   q("#prev").onclick = () => run(C.prevRow);
   q("#back").onclick = () => go("list");
   q("#vidToggle").onclick = () => {
@@ -118,7 +122,24 @@ export function mountWork(root, id, { go }) {
     sec.dataset.vid = vidOn ? "on" : "off";
     paintSeg();
   };
+  // --- 글 도안 ↔ 영상 시간 ---
+  // 작품 영상과 도안 영상이 같을 때만 연결한다 (작품 영상이 없으면 도안 영상을 쓴다)
+  const videoUrl = () => (project && project.videoUrl) || (pattern && pattern.url) || "";
+  const synced = () => !!(pattern && pattern.rows.some((r) => r.t != null) && youtubeId(videoUrl()) && youtubeId(videoUrl()) === youtubeId(pattern.url));
+  function seekTo(t) {
+    if (!player) return toast("영상이 아직 준비 안 됐어");
+    if (!vidOn) q("#vidToggle").click();
+    player.seek(t);
+  }
+  const vidTimer = setInterval(() => {
+    if (!player || !vidOn || !synced()) return;
+    const now = player.time() + 1;
+    let best = -1, bt = -1;
+    pattern.rows.forEach((r, i) => { if (r.t != null && r.t <= now && r.t >= bt) { best = i; bt = r.t; } });
+    docPanel.markVideo(best);
+  }, 1000);
   const docPanel = createDocPanel(q("#doc"), {
+    onSeek: seekTo,
     onEdit: () => {
       if (!project || !project.patternId) return;
       try { sessionStorage.setItem("cn:back", `work-${id}`); } catch {}
@@ -181,12 +202,16 @@ export function mountWork(root, id, { go }) {
     q(".meter").hidden = p == null;
     q("#complete").textContent = r && r.n == null ? "이 단계 끝" : "단 완료";
     q("#next").hidden = !(r && r.loop);
+    const sy = synced();
+    q("#rowVid").hidden = !(sy && r && r.t != null && !s.done);
+    if (sy && r && r.t != null) q("#rowVid").textContent = `▶ ${fmtTime(r.t)}`;
+    docPanel.setSync(sy);
     sec.classList.toggle("done", s.done);
     docPanel.paint(s);
   }
 
   async function paintVideo() {
-    const vid = youtubeId(project.videoUrl);
+    const vid = youtubeId(videoUrl());
     q("#videoBox").classList.toggle("none", !vid);
     if (!vid) {
       q("#frame").innerHTML = `<button class="ghost addv" id="addV">영상 주소 넣기</button>`;
@@ -234,6 +259,7 @@ export function mountWork(root, id, { go }) {
 
   return () => {
     alive = false;
+    clearInterval(vidTimer);
     off();
     document.removeEventListener("keydown", onKey);
     keepAwake(false);

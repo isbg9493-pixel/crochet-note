@@ -109,3 +109,17 @@ assert.equal(Tm.expand("짧은뜨기 17코"), "짧은뜨기 17코", "이미 풀�
 assert.ok(!Tm.linkify("<img src=x>").includes("<img"), "HTML 이스케이프");
 assert.ok(!Tm.linkify("단단하게 3단").includes("term"), "'단'은 버튼 안 만듦");
 console.log("terms tests passed");
+
+// ---- 영상 시각 ----
+{
+  const { fmtTime, parseTime } = await import("../js/video.js");
+  const { sanitizePattern } = await import("../js/check.js");
+  const { buildTimesPrompt } = await import("../js/prompt.js");
+  const eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(m + ": " + JSON.stringify(a) + " != " + JSON.stringify(b)); };
+  eq(fmtTime(185), "3:05", "fmt"); eq(fmtTime(3723), "1:02:03", "fmt h");
+  eq(parseTime("3:05"), 185, "parse"); eq(parseTime("1:02:03"), 3723, "parse h"); eq(parseTime("90"), 90, "parse s"); eq(parseTime("3분"), null, "parse bad");
+  const p = sanitizePattern({ rows: [{ r: "1단", do: "a", n: 6, t: 95.4 }, { r: "2단", do: "b", n: 12, t: -3 }, { r: "3단", do: "c", n: 18, t: null }] });
+  eq(p.rows.map((r) => r.t), [95, undefined, undefined], "sanitize t");
+  if (!buildTimesPrompt(p.rows, 480, 960).includes("0. 1단")) throw new Error("times prompt");
+  console.log("time tests passed");
+}

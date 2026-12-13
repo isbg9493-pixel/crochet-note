@@ -245,3 +245,16 @@ dialog.note h3{margin:0 0 10px;font-size:19px}
 .note-memo span{font-size:14px;color:var(--soft)}
 .bar #soundBtn[aria-pressed=false]{opacity:.7}
 @media (max-width:700px){#pauseBtn,#noteBtn{padding:0 8px}}
+
+/* 글 도안 ↔ 영상 시간 */
+.rows .r{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.tt{display:inline-flex;align-items:center;min-height:28px;padding:0 8px;border-radius:999px;background:var(--surface);border:1px solid var(--line);font-size:13px;font-weight:500;font-variant-numeric:tabular-nums;color:var(--ink);cursor:pointer;white-space:nowrap}
+.tt:hover,.tt:focus-visible{background:var(--hl)}
+.rows button.vat{box-shadow:inset 4px 0 0 var(--coral)}
+.rows button.vat .tt{background:var(--coral);color:#fff;border-color:var(--coral)}
+#rowVid{font-variant-numeric:tabular-nums}
+.erow .etime{display:flex;align-items:center;gap:4px}
+.erow .et{width:6.5em;font-variant-numeric:tabular-nums}
+.erow .et.bad{border-color:var(--coral)}
+.ed-rows-head{gap:8px}
+.ed-rows-head h2{margin-right:auto}

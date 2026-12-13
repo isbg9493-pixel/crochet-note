@@ -2,20 +2,25 @@
 import { esc, toast, explain } from "../ui.js";
 import { friendly, GLOSSARY } from "../terms.js";
 import { renderChart, legend, STITCH } from "../chart.js";
+import { fmtTime } from "../video.js";
 
 const ZOOMS = [0, 1, 1.5, 2, 3]; // 0 = 화면 맞춤
 
-export function createDocPanel(el, { onJump, onEdit }) {
+export function createDocPanel(el, { onJump, onEdit, onSeek }) {
   let pattern = null;
   let state = null;
   let view = ss("cn:docview") || "text";
   let zi = 0;
   let lastRow = null;
+  let sync = false;   // 글 도안 시각을 영상과 연결할 수 있나 (같은 영상일 때만)
+  let vidRow = -1;    // 영상이 지금 보여주는 줄
 
   el.addEventListener("click", (e) => {
     const term = e.target.closest(".term");
     if (term) { e.preventDefault(); e.stopPropagation(); return explain(term.dataset.term, GLOSSARY[term.dataset.term] || ""); }
     if (e.target.closest("#glossBtn")) return showGlossary();
+    const tt = e.target.closest(".tt[data-tt]");
+    if (tt) { e.preventDefault(); e.stopPropagation(); return onSeek && onSeek(+tt.dataset.tt); }
     const tab = e.target.closest(".doc-tabs button[data-view]");
     if (tab) { view = tab.dataset.view; ssSet("cn:docview", view); render(); return paint(state); }
     const z = e.target.closest(".doc-tabs button[data-zoom]");
@@ -59,10 +64,10 @@ export function createDocPanel(el, { onJump, onEdit }) {
         <p class="chart-note">기호를 누르면 이름이 나와. 초록은 이번 단에서 뜬 코, 주황 동그라미가 다음에 뜰 코야. 보라 바탕은 배색 실.</p>${unsure}`;
     } else {
       el.innerHTML = head + `<ol class="rows">${pattern.rows.map((r, i) => `<li><button data-i="${i}">
-        <span class="r">${esc(r.r)}</span>
+        <span class="r">${esc(r.r)}${sync && r.t != null ? `<span class="tt" role="button" tabindex="0" data-tt="${+r.t}" aria-label="영상 ${fmtTime(r.t)}로 가기">▶ ${fmtTime(r.t)}</span>` : ""}</span>
         <span class="d">${friendly(r.do)}${r.pat ? ' <em class="tag p">메인</em>' : ""}${r.loop ? ` <em class="tag">${esc(r.loop)}</em>` : ""}</span>
         <span class="n">${r.n == null ? "" : esc(r.n)}</span></button></li>`).join("")}</ol>
-        <p class="chart-note">밑줄 친 말을 누르면 무슨 뜻인지 알려줘.${pattern.chart ? "" : " 이 도안은 아직 기호 도안이 없어."}</p>${unsure}`;
+        <p class="chart-note">밑줄 친 말을 누르면 무슨 뜻인지 알려줘.${sync ? " ▶ 시간을 누르면 영상이 그 단으로 가." : ""}${pattern.chart ? "" : " 이 도안은 아직 기호 도안이 없어."}</p>${unsure}`;
     }
   }
 
@@ -86,7 +91,10 @@ export function createDocPanel(el, { onJump, onEdit }) {
       }
       return;
     }
-    for (const b of el.querySelectorAll(".rows button")) b.classList.toggle("on", +b.dataset.i === s.row);
+    for (const b of el.querySelectorAll(".rows button")) {
+      b.classList.toggle("on", +b.dataset.i === s.row);
+      b.classList.toggle("vat", +b.dataset.i === vidRow);
+    }
     const on = el.querySelector(".rows button.on");
     if (on && s.row !== lastRow) {
       on.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -97,10 +105,19 @@ export function createDocPanel(el, { onJump, onEdit }) {
   el.addEventListener("keydown", (e) => {
     const term = e.target.closest && e.target.closest(".term");
     if (term && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); explain(term.dataset.term, GLOSSARY[term.dataset.term] || ""); }
+    const tt = e.target.closest && e.target.closest(".tt[data-tt]");
+    if (tt && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); onSeek && onSeek(+tt.dataset.tt); }
   });
 
   return {
     setPattern(p) { pattern = p; zi = 0; render(); if (state) paint(state); },
+    setSync(on) { if (sync === !!on) return; sync = !!on; vidRow = -1; render(); if (state) paint(state); },
+    // 영상이 보여주는 줄 표시 (글 도안에서 '영상 여기' 표시)
+    markVideo(i) {
+      if (i === vidRow) return;
+      vidRow = i;
+      for (const b of el.querySelectorAll(".rows button")) b.classList.toggle("vat", +b.dataset.i === i);
+    },
     paint,
   };
 }

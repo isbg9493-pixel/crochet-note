@@ -32,7 +32,8 @@ js/views/list.js    작품 목록(바둑판/목록 보기, 정렬, 별점, 진�
 js/views/work.js    작업 화면 (도안 + 카운터 + 영상)
 js/views/doc.js     도안 패널: 글 도안 ↔ 기호 도안, 확대, 기호 누르면 이름, '도안 고치기'
 js/views/library.js 도안 목록(#patterns): 영상으로 도안 만들기, 빈 도안, 삭제
-js/views/editor.js  도안 편집(#edit-<id>): 정보·줄 편집, 실시간 검산, 기호 JSON 미리보기, 영상 보며 고치기, 다시 분석
+js/views/editor.js  도안 편집(#edit-<id>): 정보·줄 편집(영상 시각 ⏱/▶ 포함), 실시간 검산, 기호 JSON 미리보기, 영상 보며 고치기
+js/views/editor-ai.js 편집 화면 AI: 줄마다 영상 시간 찾기(findTimes), 다시 분석
 js/ai.js            Gemini(Firebase AI Logic) 호출, App Check(reCAPTCHA Enterprise), 오류 설명
 js/prompt.js        도안 추출 지시문 (문자열 연결로 작성)
 js/terms.js         용어: 줄임말 풀기(짧3→짧은뜨기 3코), 용어 사전, 밑줄 용어 누르면 설명
@@ -44,7 +45,7 @@ tests/counter.test.mjs  node로 돌리는 로직 테스트
 ```
 /patterns/{patternId}
   title, kind, level, url, yarn, hook, shape, size, note
-  rows: [{ r, do, n|null, pat?, loop?, unit?, calc? }]
+  rows: [{ r, do, n|null, pat?, loop?, unit?, calc?, t?(영상 시각, 초) }]
   check: [], unsure: []
   chart?: { type: round|oval|flat, chain?, center?: "mr",
             rounds: [{ row, step?, seq? | end+side+sideSt? }] }
@@ -90,6 +91,17 @@ tests/counter.test.mjs  node로 돌리는 로직 테스트
              ▼
        마지막 줄 완료 → 완성 표시
 ```
+
+## 글 도안 ↔ 영상 시간
+- 줄마다 `t`(초)가 있으면 글 도안에 ▶ 시각 칩, 지금 단 카드에 '▶ 이 단 영상' 버튼. 누르면 영상이 그 시각으로 가서 재생(A-B 반복은 꺼짐).
+- 영상이 재생되는 동안 1초마다 '지금 영상이 보여주는 줄'(t ≤ 현재+1 중 가장 늦은 줄)에 코럴 표시(.vat). 카운터의 지금 단은 바꾸지 않는다.
+- 작품 영상과 도안 영상(pattern.url)이 같을 때만 연결. 작품에 영상이 없으면 도안 영상을 띄운다.
+- AI 분석 때 t를 같이 받는다. 구간 분석이면 `fixTime()`이 구간 기준 시각을 전체 기준으로 바꾼다.
+- 예전 도안은 편집 화면 '영상 시간 찾기 (AI)'(빈 칸만 채움) 또는 ⏱(지금 영상 시각 넣기)로 채운다.
+
+## 기호 도안 그리기 규칙
+- 원형: 단마다 맨 위(12시)를 비워 단 번호를 넣고, 나머지 둘레에 기호를 고르게. 시작점 = 단 번호 자리.
+- 타원: 양 끝은 사슬 끝코와 안 겹치게 끝으로 갈수록 E(14px) 더 바깥. 위쪽 직선 오른쪽 끝에 단 번호 자리(G 12px).
 
 ## 화면 규칙 (UX)
 - 아이패드 가로: 왼쪽 절반은 도안만(글/기호 전환). 오른쪽 절반은 위에서부터 영상(숨기기 가능) → 지금 단·카운트 → +1 → −1·되돌리기·단 완료.

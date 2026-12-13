@@ -3,7 +3,8 @@ import { getPattern, savePattern } from "../store.js";
 import { validate, autoFix } from "../check.js";
 import { checkChart, renderChart } from "../chart.js";
 import { esc, toast, ask } from "../ui.js";
-import { youtubeId, mountPlayer } from "../video.js";
+import { youtubeId, mountPlayer, fmtTime, parseTime } from "../video.js";
+import { wireEditorAi } from "./editor-ai.js";
 
 const META = [
   ["title", "도안 이름"], ["kind", "종류"], ["level", "난이도"], ["yarn", "실"],
@@ -31,7 +32,8 @@ export function mountEditor(root, id, { go }) {
     <div class="ed-body">
       <div class="ed-main">
         <div class="card ed-meta" id="eMeta"></div>
-        <div class="ed-rows-head"><h2>단별 도안</h2><button class="ghost sm" id="eAdd">+ 맨 아래에 줄 추가</button></div>
+        <div class="ed-rows-head"><h2>단별 도안</h2><button class="ghost sm" id="eTimes">영상 시간 찾기 (AI)</button><button class="ghost sm" id="eAdd">+ 맨 아래에 줄 추가</button></div>
+        <p class="hint">'영상 시각'은 그 단이 영상 몇 분에 나오는지야. 영상을 그 장면에 멈추고 ⏱을 누르면 지금 시각이 들어가.</p>
         <ol class="ed-rows" id="eRows"></ol>
       </div>
       <aside class="ed-side">
@@ -84,6 +86,7 @@ export function mountEditor(root, id, { go }) {
         <input class="en" data-f="n" value="${r.n == null ? "" : esc(r.n)}" inputmode="numeric" placeholder="코수" aria-label="목표 코수">
         <input class="el" data-f="loop" value="${esc(r.loop || "")}" placeholder="반복 (예: 3단)" aria-label="반복 단수">
         <label class="ep"><input type="checkbox" data-f="pat" ${r.pat ? "checked" : ""}>메인</label>
+        <span class="etime"><input class="et" data-f="t" value="${r.t == null ? "" : fmtTime(r.t)}" placeholder="영상 시각" inputmode="numeric" aria-label="영상 시각 (분:초)"><button class="ghost sm" data-a="now" aria-label="지금 영상 시각 넣기">⏱</button><button class="ghost sm" data-a="seek" aria-label="이 시각 영상 보기">▶</button></span>
         <span class="emove"><button class="ghost sm" data-a="up" aria-label="위로">↑</button><button class="ghost sm" data-a="down" aria-label="아래로">↓</button><button class="ghost sm" data-a="ins" aria-label="아래에 줄 추가">+</button><button class="ghost sm" data-a="del" aria-label="줄 삭제">✕</button></span></div>
       <textarea data-f="do" rows="2" aria-label="할 일">${esc(r.do)}</textarea></li>`).join("");
   }
@@ -95,6 +98,7 @@ export function mountEditor(root, id, { go }) {
     const r = rows.find((x) => x._k === li.dataset.k);
     if (f === "pat") r.pat = e.target.checked || undefined;
     else if (f === "n") { const v = e.target.value.trim(); r.n = v === "" ? null : Number(v); }
+    else if (f === "t") { const v = parseTime(e.target.value); r.t = v == null ? undefined : v; e.target.classList.toggle("bad", !!e.target.value.trim() && v == null); }
     else r[f] = e.target.value;
     change();
   });
@@ -103,6 +107,13 @@ export function mountEditor(root, id, { go }) {
     if (!b) return;
     const i = rows.findIndex((x) => x._k === b.closest(".erow").dataset.k);
     const a = b.dataset.a;
+    if (a === "now" || a === "seek") {
+      if (!player) return toast("위 '영상 주소'에 유튜브 주소를 넣으면 쓸 수 있어");
+      if (a === "seek") return rows[i].t != null ? player.seek(rows[i].t) : toast("이 줄은 아직 영상 시각이 없어");
+      rows[i].t = Math.floor(player.time());
+      b.closest(".etime").querySelector(".et").value = fmtTime(rows[i].t);
+      return change();
+    }
     if (a === "up" && i > 0) [rows[i - 1], rows[i]] = [rows[i], rows[i - 1]];
     else if (a === "down" && i < rows.length - 1) [rows[i + 1], rows[i]] = [rows[i], rows[i + 1]];
     else if (a === "ins") rows.splice(i + 1, 0, { _k: key(), r: "", do: "", n: null });
@@ -159,6 +170,7 @@ export function mountEditor(root, id, { go }) {
       if (r.pat) o.pat = true;
       if (r.calc) o.calc = true;
       if (r.unit) o.unit = r.unit;
+      if (r.t != null) o.t = r.t;
       return o;
     });
     p.unsure = q("#eUnsure").value.split("\n").map((s) => s.trim()).filter(Boolean);
@@ -225,26 +237,11 @@ export function mountEditor(root, id, { go }) {
     go(back);
   };
 
-  // ---- 다시 분석 ----
-  q("#eReAi").onclick = async () => {
-    const vid = base && base.source && base.source.videoId;
-    if (!vid) return;
-    if (!(await ask("영상을 다시 분석할까? 토큰을 한 번 더 쓰고, 결과는 저장 전까지 화면에만 바뀌어.", "다시 분석"))) return;
-    const b = q("#eReAi");
-    b.disabled = true;
-    b.textContent = "분석 중… (1~3분)";
-    try {
-      const { analyzeVideo } = await import("../ai.js");
-      const p = await analyzeVideo(vid, (m) => { if (alive) b.textContent = m; });
-      if (!alive) return;
-      load(p);
-      dirty = true;
-      toast("새 분석 결과를 불러왔어. 확인하고 저장해줘", 3500);
-    } catch (e) {
-      const { explainAiError } = await import("../ai.js");
-      toast(explainAiError(e), 4000);
-    } finally { if (alive) { b.disabled = false; b.textContent = "다시 분석하기"; } }
-  };
+  // ---- AI (영상 시간 찾기, 다시 분석) → editor-ai.js ----
+  wireEditorAi(q, {
+    alive: () => alive, base: () => base, rows: () => rows,
+    collect, renderRows, change, load, markDirty: () => { dirty = true; },
+  });
 
   // ---- 영상 ----
   let playerFor = null;

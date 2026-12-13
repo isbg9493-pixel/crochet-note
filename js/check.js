@@ -88,6 +88,8 @@ export function sanitizePattern(raw) {
     if (r.pat === true) o.pat = true;
     if (r.calc === true) o.calc = true;
     if (r.unit) o.unit = str(r.unit, 10);
+    const t = Number(r.t);
+    if (r.t != null && r.t !== "" && Number.isFinite(t) && t >= 0 && t < 36000) o.t = Math.round(t);
     return o;
   });
   p.unsure = (Array.isArray(src.unsure) ? src.unsure : []).map((u) => str(u, 200)).filter(Boolean).slice(0, 30);

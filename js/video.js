@@ -1,4 +1,18 @@
-// 유튜브 플레이어: -5초, 배속, A-B 구간 반복
+// 유튜브 플레이어: -5초, 배속, A-B 구간 반복, 시간 이동
+// 초 → "3:05" / "1:02:03"
+export function fmtTime(sec) {
+  sec = Math.max(0, Math.round(+sec || 0));
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  const ss = String(s).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
+}
+// "3:05", "1:02:03", "185" → 초. 못 읽으면 null
+export function parseTime(str) {
+  const t = String(str || "").trim();
+  if (!t) return null;
+  if (!/^\d+(:\d{1,2}){0,2}$/.test(t)) return null;
+  return t.split(":").reduce((a, x) => a * 60 + Number(x), 0);
+}
 export function youtubeId(url) {
   if (!url) return null;
   try {
@@ -57,6 +71,13 @@ export async function mountPlayer(host, id) {
   const state = () => ({ speed: SPEEDS[speedIdx], a, b });
   return {
     back5() { player.seekTo(Math.max(0, player.getCurrentTime() - 5), true); },
+    // 그 시각으로 가서 재생. A-B 반복 중이면 반복을 끈다
+    seek(t) {
+      if (a != null) { a = null; b = null; listener(state()); }
+      player.seekTo(Math.max(0, t), true);
+      try { player.playVideo(); } catch {}
+    },
+    time() { try { return player.getCurrentTime() || 0; } catch { return 0; } },
     cycleSpeed() {
       speedIdx = (speedIdx + 1) % SPEEDS.length;
       player.setPlaybackRate(SPEEDS[speedIdx]);

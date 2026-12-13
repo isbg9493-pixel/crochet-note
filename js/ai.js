@@ -2,7 +2,7 @@
 // 처음 쓸 때만 AI SDK를 불러온다 (앱 시작을 느리게 하지 않으려고).
 import { app } from "./fb.js";
 import { AI_MODELS, RECAPTCHA_SITE_KEY } from "./config.js";
-import { buildPrompt, buildSegmentPrompt } from "./prompt.js";
+import { buildPrompt, buildSegmentPrompt, buildTimesPrompt } from "./prompt.js";
 import { getDuration } from "./video.js";
 import { sanitizePattern } from "./check.js";
 
@@ -126,25 +126,36 @@ async function ask(parts) {
 }
 
 // 구간 하나 분석. 시간 초과면 한 번 더, 그래도 안 되면 반으로 쪼갠다.
-async function askSegment(url, range, idx, total, prevRows, depth = 0) {
-  const prompt = buildSegmentPrompt(idx, total, range[0], range[1], prevRows);
+// mk(range, done): 지시문 만들기 (done = 이 구간에서 먼저 끝난 결과들). 결과마다 range를 붙여 돌려준다
+async function askSegment(url, range, mk, depth = 0, done = []) {
   for (let attempt = 0; attempt < 2; attempt++) {
-    try { return [await ask([videoPart(url, range), { text: prompt }])]; }
+    try { return [{ ...(await ask([videoPart(url, range), { text: mk(range, done) }])), range }]; }
     catch (e) {
       if (!isSlow(errorInfo(e))) throw e;
       if (attempt === 0) continue;
       if (depth >= 2 || range[1] - range[0] < 180) throw e;
       const mid = Math.round((range[0] + range[1]) / 2);
-      const first = await askSegment(url, [range[0], mid], idx, total, prevRows, depth + 1);
-      const rows1 = first.flatMap((x) => x.raw.rows || []);
-      const second = await askSegment(url, [mid, range[1]], idx + 1, total, prevRows.concat(rows1), depth + 1);
+      const first = await askSegment(url, [range[0], mid], mk, depth + 1, done);
+      const second = await askSegment(url, [mid, range[1]], mk, depth + 1, done.concat(first));
       return first.concat(second);
     }
   }
 }
 
+// AI가 준 시각(초)을 영상 전체 기준으로 맞춘다. 구간 기준으로 답한 것 같으면 구간 시작을 더한다
+export function fixTime(t, range) {
+  if (t == null || t === "") return null;
+  t = Number(t);
+  if (!Number.isFinite(t) || t < 0) return null;
+  if (!range) return Math.round(t);
+  const [a, b] = range;
+  if (t >= a && t <= b + 5) return Math.round(t);
+  if (t < a && a + t <= b + 5) return Math.round(a + t);
+  return null;
+}
+
 // 구간별 결과를 하나의 도안으로 합친다
-export function mergeParts(raws) {
+export function mergeParts(raws, ranges = []) {
   const out = { rows: [], unsure: [] };
   for (const k of ["title", "kind", "level", "yarn", "hook", "size", "shape", "note"]) {
     const v = raws.map((r) => r && r[k]).find((x) => x && x !== "확인 필요");
@@ -153,7 +164,12 @@ export function mergeParts(raws) {
   let chart = null;
   raws.forEach((r, i) => {
     const offset = out.rows.length;
-    const rows = Array.isArray(r.rows) ? r.rows : [];
+    const rows = (Array.isArray(r.rows) ? r.rows : []).map((row) => {
+      if (!row || typeof row !== "object" || row.t == null) return row;
+      const t = fixTime(row.t, ranges[i]);
+      const { t: _, ...rest } = row;
+      return t == null ? rest : { ...rest, t };
+    });
     out.rows.push(...rows);
     for (const u of Array.isArray(r.unsure) ? r.unsure : []) if (!out.unsure.includes(u)) out.unsure.push(u);
     const c = r.chart;
@@ -177,7 +193,7 @@ export async function analyzeVideo(videoId, onProgress = () => {}) {
 
   if (dur && dur <= SEG * 1.25) {
     onProgress("영상 보는 중…");
-    try { results = [await ask([videoPart(url), { text: buildPrompt() }])]; }
+    try { results = [{ ...(await ask([videoPart(url), { text: buildPrompt() }])), range: null }]; }
     catch (e) { if (!isSlow(errorInfo(e))) throw e; results = []; }
   }
   if (!results.length) {
@@ -185,8 +201,9 @@ export async function analyzeVideo(videoId, onProgress = () => {}) {
     for (let i = 0; i < segs.length; i++) {
       onProgress(`구간 ${i + 1}/${segs.length} 보는 중… (${Math.floor(segs[i][0] / 60)}~${Math.ceil(segs[i][1] / 60)}분)`);
       const prev = results.flatMap((x) => x.raw.rows || []);
+      const mk = (rg, done) => buildSegmentPrompt(i, segs.length, rg[0], rg[1], prev.concat(done.flatMap((x) => x.raw.rows || [])));
       try {
-        results.push(...await askSegment(url, segs[i], i, segs.length, prev));
+        results.push(...await askSegment(url, segs[i], mk));
       } catch (e) {
         // 길이를 몰라서 영상 끝을 넘긴 구간이면 거기서 멈춘다
         if (!dur && results.length && errorInfo(e).status === 400) break;
@@ -195,7 +212,7 @@ export async function analyzeVideo(videoId, onProgress = () => {}) {
     }
   }
 
-  const pattern = sanitizePattern(mergeParts(results.map((x) => x.raw)));
+  const pattern = sanitizePattern(mergeParts(results.map((x) => x.raw), results.map((x) => x.range)));
   pattern.url = url;
   pattern.draft = true; // 사람이 편집 화면에서 저장하면 false
   pattern.source = {
@@ -207,4 +224,35 @@ export async function analyzeVideo(videoId, onProgress = () => {}) {
     duration: dur || null,
   };
   return pattern;
+}
+
+// 이미 있는 도안의 줄마다 영상 시각(초)을 찾는다. 반환: { times: [t|null, ...], tokens }
+export async function findTimes(videoId, rows, onProgress = () => {}) {
+  const url = `https://www.youtube.com/watch?v=${videoId}`;
+  onProgress("영상 길이 확인 중…");
+  const dur = await getDuration(videoId).catch(() => null);
+  let results = [];
+  if (dur && dur <= SEG * 1.25) {
+    onProgress("영상 보는 중…");
+    try { results = [{ ...(await ask([videoPart(url), { text: buildTimesPrompt(rows) }])), range: null }]; }
+    catch (e) { if (!isSlow(errorInfo(e))) throw e; }
+  }
+  if (!results.length) {
+    const segs = splitRange(0, dur || GUESS, SEG);
+    for (let i = 0; i < segs.length; i++) {
+      onProgress(`구간 ${i + 1}/${segs.length} 보는 중…`);
+      try { results.push(...await askSegment(url, segs[i], (rg) => buildTimesPrompt(rows, rg[0], rg[1]))); }
+      catch (e) { if (!dur && results.length && errorInfo(e).status === 400) break; throw e; }
+    }
+  }
+  const times = rows.map(() => null);
+  for (const x of results) {
+    for (const it of (x.raw && Array.isArray(x.raw.times) ? x.raw.times : [])) {
+      const i = Number(it && it.i);
+      const t = fixTime(it && it.t, x.range);
+      if (!Number.isInteger(i) || i < 0 || i >= rows.length || t == null) continue;
+      if (times[i] == null || t < times[i]) times[i] = t;
+    }
+  }
+  return { times, tokens: results.reduce((a, x) => a + (x.tokens || 0), 0) };
 }

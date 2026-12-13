@@ -182,14 +182,17 @@ export function renderChart(pattern, state) {
       const R = 22 + k * 20;
       const done = doneIn(k, toks);
       parts.push(`<circle r="${R}" class="guide${k === act ? " on" : ""}"/>`);
-      const s = Math.min(S, (2 * Math.PI * R / toks.length) * 0.85);
+      // 맨 위에 단 번호 자리를 비워두고(시작점) 나머지 둘레에 기호를 고르게 놓는다
+      const gap = Math.min(Math.PI / 2, 18 / R);
+      const span = 2 * Math.PI - gap;
+      const s = Math.min(S, (span * R / toks.length) * 0.85);
       toks.forEach((o, i) => {
-        const a = -Math.PI / 2 + (2 * Math.PI * (i + 0.5)) / toks.length;
+        const a = -Math.PI / 2 + gap / 2 + (span * (i + 0.5)) / toks.length;
         const x = R * Math.cos(a), y = R * Math.sin(a);
         parts.push(sym(o, x, y, (a * 180) / Math.PI + 90, s, clsFor(k, i, done), data(k, i, o.t)));
         grow(x, y);
       });
-      parts.push(`<text x="0" y="${f(-R - 3)}" class="lbl">${k + 1}</text>`);
+      parts.push(`<text x="0" y="${f(-R + 3.5)}" class="lbl">${k + 1}</text>`);
     });
   } else if (ch.type === "oval") {
     const n = ch.chain || 0;
@@ -200,6 +203,8 @@ export function renderChart(pattern, state) {
       parts.push(sym({ t: "ch" }, x, 0, 0, S, rounds.length && act < 0 && state ? "" : "", `data-t="ch"`));
       grow(x, 0);
     }
+    const E = 14; // 양 끝은 사슬 끝코와 겹치지 않게 조금 더 바깥으로 (끝으로 갈수록 +E)
+    const G = 12; // 위쪽 직선 오른쪽 끝에 단 번호 자리
     rounds.forEach((rd, k) => {
       const toks = roundTokens(rd, ch);
       const d = 18 + k * 20;
@@ -207,17 +212,21 @@ export function renderChart(pattern, state) {
       const segs = { endR: [], bottom: [], endL: [], top: [] };
       toks.forEach((o, i) => segs[o.seg].push([o, i]));
       const place = (o, i, x, y, rot) => { parts.push(sym(o, x, y, rot, S, clsFor(k, i, done), data(k, i, o.t))); grow(x, y); };
+      const gapA = G / d; // 오른쪽 끝 시작 부분도 조금 비운다
       segs.endR.forEach(([o, i], j, arr) => {
-        const a = -Math.PI / 2 + Math.PI * (j + 0.5) / arr.length;
-        place(o, i, L / 2 + d * Math.cos(a), d * Math.sin(a), (a * 180) / Math.PI + 90);
+        const a = -Math.PI / 2 + gapA + (Math.PI - gapA) * (j + 0.5) / arr.length;
+        const r = d + E * Math.cos(a) ** 2;
+        place(o, i, L / 2 + r * Math.cos(a), r * Math.sin(a), (a * 180) / Math.PI + 90);
       });
       segs.bottom.forEach(([o, i], j, arr) => place(o, i, L / 2 - (L * (j + 0.5)) / arr.length, d, 180));
       segs.endL.forEach(([o, i], j, arr) => {
         const a = Math.PI / 2 + Math.PI * (j + 0.5) / arr.length;
-        place(o, i, -L / 2 + d * Math.cos(a), d * Math.sin(a), (a * 180) / Math.PI + 90);
+        const r = d + E * Math.cos(a) ** 2;
+        place(o, i, -L / 2 + r * Math.cos(a), r * Math.sin(a), (a * 180) / Math.PI + 90);
       });
-      segs.top.forEach(([o, i], j, arr) => place(o, i, -L / 2 + (L * (j + 0.5)) / arr.length, -d, 0));
-      parts.push(`<text x="${f(L / 2 + d + 10)}" y="4" class="lbl">${k + 1}</text>`);
+      const topL = Math.max(0, L - G);
+      segs.top.forEach(([o, i], j, arr) => place(o, i, -L / 2 + (topL * (j + 0.5)) / arr.length, -d, 0));
+      parts.push(`<text x="${f(L / 2 - G / 2 + 2)}" y="${f(-d + 3.5)}" class="lbl">${k + 1}</text>`);
     });
   } else if (ch.type === "flat") {
     const cell = 18;
