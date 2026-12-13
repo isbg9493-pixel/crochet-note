@@ -32,6 +32,13 @@
     <button class="primary" id="saveBtn" hidden>저장하기</button>
   </section>
   <section class="card">
+    <h2>3-1. 저장된 도안 문장을 쉬운 말로 바꾸기</h2>
+    <p>저장된 모든 도안의 줄임말(짧3, 빼3, [짧1, 늘] × 6 …)을 "짧은뜨기 3코"처럼 풀어서 다시 저장해. 영상으로 뽑은 도안에도 적용돼. 화면에서는 이미 풀어서 보여주지만, 이걸 하면 편집 화면에서도 쉬운 말로 보여.</p>
+    <button class="primary" id="plainBtn">쉬운 말로 바꾸기</button>
+    <p id="plainRes"></p>
+  </section>
+
+  <section class="card">
     <h2>4. Gemini(영상 분석) 연결 확인</h2>
     <p>Firebase 콘솔에서 AI Logic을 켠 다음 눌러봐. 아주 짧은 질문 하나만 보내서 토큰은 거의 안 써.</p>
     <button class="primary" id="aiBtn">연결 확인</button>
@@ -80,6 +87,22 @@ $("#file").onchange = async (e) => {
   ready = Object.keys(out).length ? out : null;
   $("#saveBtn").hidden = !ready;
   $("#saveBtn").textContent = `도안 ${Object.keys(out).length}개 저장하기`;
+};
+
+$("#plainBtn").onclick = async () => {
+  const { expand } = await import("./js/terms.js");
+  const all = await new Promise((res, rej) => { const off = watchPatterns((v) => { off(); res(v); }, rej); });
+  const out = {};
+  let changed = 0;
+  for (const [id, p] of Object.entries(all)) {
+    const q = JSON.parse(JSON.stringify(p));
+    q.rows = (q.rows || []).map((r) => ({ ...r, do: expand(r.do) }));
+    q.unsure = (q.unsure || []).map(expand);
+    if (JSON.stringify(q) !== JSON.stringify(p)) { out[id] = q; changed++; }
+  }
+  if (!changed) { $("#plainRes").innerHTML = '<span class="ok">✓ 바꿀 줄임말이 없어.</span>'; return; }
+  try { await savePatterns(out); $("#plainRes").innerHTML = `<span class="ok">✓ 도안 ${changed}개를 쉬운 말로 바꿨어.</span>`; }
+  catch (e) { $("#plainRes").innerHTML = '<span class="bad">✗ 저장 실패. 권한을 확인해줘.</span>'; }
 };
 
 $("#aiBtn").onclick = async () => {

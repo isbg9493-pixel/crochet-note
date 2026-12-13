@@ -52,7 +52,7 @@ export function createDocPanel(el, { onJump, onEdit }) {
         ${view === "chart" ? `<div class="zoom"><button class="ghost sm" data-zoom="-1" aria-label="작게">−</button><button class="ghost sm" data-zoom="0">맞춤</button><button class="ghost sm" data-zoom="1" aria-label="크게">+</button></div>` : ""}
       </div>`;
     const unsure = pattern.unsure && pattern.unsure.length
-      ? `<div class="unsure"><b>영상으로 확인할 것</b><ul>${pattern.unsure.map((u) => `<li>${esc(u)}</li>`).join("")}</ul></div>` : "";
+      ? `<div class="unsure"><b>영상으로 확인할 것</b><ul>${pattern.unsure.map((u) => `<li>${friendly(u)}</li>`).join("")}</ul></div>` : "";
     if (view === "chart") {
       el.innerHTML = head + `<div class="chart-wrap" id="chartWrap"></div>
         <ul class="legend">${legend(pattern).map((g) => `<li>${g.svg}${esc(g.name)}</li>`).join("")}</ul>
