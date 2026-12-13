@@ -46,6 +46,7 @@ export function errorInfo(e) {
 }
 
 const isSlow = (i) => i.status === 503 || i.status === 504 || /deadline|DEADLINE_EXCEEDED|overloaded|UNAVAILABLE|aborted/i.test(i.detail);
+const isNetwork = (i) => !i.status && /fetch|network|Load failed|NetworkError|connection/i.test(i.msg);
 const isModelMissing = (i) => i.status === 404 || /not found|is not supported|unsupported model|does not exist/i.test(i.detail);
 
 // 사람이 읽을 오류 메시지 (원문도 짧게 덧붙인다)
@@ -59,12 +60,18 @@ export function explainAiError(e) {
   if (isModelMissing(i)) return "쓸 수 있는 모델을 찾지 못했어" + raw;
   if (isSlow(i)) return "영상이 길어서 제한 시간 안에 다 못 봤어. 잠시 뒤 다시 해줘 (구간을 나눠서 다시 시도했는데도 실패)" + raw;
   if (i.status === 400) return "요청을 거절했어. 영상이 공개(또는 일부 공개)인지 확인해줘" + raw;
-  if (!i.status && /fetch|network|Failed to fetch|Load failed/i.test(i.msg)) return "서버에 연결하지 못했어. 인터넷이나 광고 차단 앱(콘텐츠 차단기)을 확인해줘" + raw;
+  if (isNetwork(i)) return "서버에 연결하지 못했어. 인터넷, 광고 차단 앱(콘텐츠 차단기)을 확인하고, 분석하는 동안엔 다른 앱으로 넘어가지 말아줘 [" + i.msg.slice(0, 120) + "]";
   return "분석에 실패했어: " + i.msg.slice(0, 160);
 }
 
 // 모델 후보를 차례로 시도한다. '모델 없음'일 때만 다음 후보로.
 async function generate(parts) {
+  // AI가 일하는 동안엔 새 버전 새로고침을 미룬다 (app.js checkUpdate)
+  globalThis.__cnBusy = (globalThis.__cnBusy || 0) + 1;
+  try { return await generateInner(parts); }
+  finally { globalThis.__cnBusy--; }
+}
+async function generateInner(parts) {
   let saved = null;
   try { saved = localStorage.getItem("cn:model"); } catch {}
   const order = saved && AI_MODELS.includes(saved) ? [saved, ...AI_MODELS.filter((x) => x !== saved)] : AI_MODELS;
@@ -72,7 +79,14 @@ async function generate(parts) {
   for (const name of order) {
     try {
       const model = await getModel(name);
-      const res = await model.generateContent(parts);
+      let res;
+      try { res = await model.generateContent(parts); }
+      catch (e) {
+        // 연결이 잠깐 끊긴 경우(아이패드에서 'Load failed')는 한 번만 다시 시도
+        if (!isNetwork(errorInfo(e))) throw e;
+        await new Promise((ok) => setTimeout(ok, 2000));
+        res = await model.generateContent(parts);
+      }
       try { localStorage.setItem("cn:model", name); } catch {}
       return { res, model: name };
     } catch (e) {

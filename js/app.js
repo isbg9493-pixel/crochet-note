@@ -66,7 +66,7 @@ async function checkUpdate() {
     const r = await fetch("version.json", { cache: "no-store" });
     if (!r.ok) return;
     const { v, files } = await r.json();
-    if (!v || v === APP_VERSION) return;
+    if (!v || v === APP_VERSION || globalThis.__cnBusy > 0) return;
     if (sessionStorage.getItem("cn:upd") === v) return; // 같은 버전으로 두 번 새로고침하지 않기
     sessionStorage.setItem("cn:upd", v);
     if (document.body.dataset.view === "work" && !confirm("새 버전이 있어. 지금 새로고침할까? (센 코는 그대로야)")) return;
