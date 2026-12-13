@@ -128,3 +128,30 @@ dialog.ask label{display:grid;gap:6px;margin-bottom:14px}
 .setup ol{padding-left:1.2em}
 .setup pre{background:var(--surface);padding:12px;border-radius:10px;overflow-x:auto;font-size:13px}
 .ok{color:var(--ok)}.bad{color:var(--warn)}
+
+/* 기호 도안 */
+.doc-tabs{display:flex;gap:6px;align-items:center;margin:4px 0 10px;flex-wrap:wrap}
+.doc-tabs .seg2{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.doc-tabs .seg2 button{border:0;border-radius:0;min-height:40px;font-size:14px;background:none}
+.doc-tabs .seg2 button[aria-pressed=true]{background:var(--band);color:var(--band-ink)}
+.doc-tabs .zoom{margin-left:auto;display:flex;gap:4px}
+.chart-wrap{overflow:auto;border:1px solid var(--line);border-radius:12px;background:light-dark(#fffdfb,#1a1020);max-height:62vh;padding:8px;touch-action:pan-x pan-y pinch-zoom}
+svg.chart{display:block;margin:0 auto;overflow:visible}
+svg.chart .st{stroke:var(--ink);stroke-width:1.6;stroke-linecap:round;fill:none}
+svg.chart .st .fill{fill:var(--ink);stroke:none}
+svg.chart .st .hit{fill:transparent;stroke:none}
+svg.chart .st.c-b .hit{fill:light-dark(#e9d5f0,#4a2d57)}
+svg.chart .st.later{opacity:.35}
+svg.chart .st.done{stroke:var(--ok)}
+svg.chart .st.done .fill{fill:var(--ok)}
+svg.chart .st.next .hit{fill:var(--coral)}
+svg.chart .st.next{stroke:#fff}
+svg.chart .st.next .fill{fill:#fff}
+svg.chart .guide{fill:none;stroke:var(--line);stroke-dasharray:2 4}
+svg.chart .guide.on{stroke:var(--coral);stroke-dasharray:none;stroke-width:1.5}
+svg.chart .ring{fill:none;stroke:var(--ink);stroke-width:1.6}
+svg.chart .lbl{font-size:10px;fill:var(--soft);text-anchor:middle;stroke:none}
+svg.chart.mini .st{stroke-width:1.8}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 0 0;padding:0;list-style:none;font-size:14px;color:var(--soft)}
+.legend li{display:flex;align-items:center;gap:6px}
+.chart-note{font-size:13px;color:var(--soft);margin:8px 0 0}

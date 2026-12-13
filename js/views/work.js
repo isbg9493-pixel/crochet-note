@@ -3,6 +3,7 @@ import { watchProject, getPattern, applyOp, undo, setProjectVideo } from "../sto
 import * as C from "../counter.js";
 import { esc, toast, ask, promptText, keepAwake } from "../ui.js";
 import { youtubeId, mountPlayer } from "../video.js";
+import { createDocPanel } from "./doc.js";
 
 export function mountWork(root, id, { go }) {
   let project = null;
@@ -90,14 +91,14 @@ export function mountWork(root, id, { go }) {
     sec.dataset.mode = mode;
     paintSeg();
   };
-  q("#doc").onclick = async (e) => {
-    const b = e.target.closest("button[data-i]");
-    if (!b || !pattern) return;
-    const i = +b.dataset.i;
-    const s = C.normalize(project.state);
-    if (i === s.row) return;
-    if (await ask(`'${pattern.rows[i].r}'(으)로 옮길까? 지금 단에서 센 ${s.count}코는 0으로 돌아가.`, "옮기기")) run((st) => C.jumpTo(st, i, pattern));
-  };
+  const docPanel = createDocPanel(q("#doc"), {
+    onJump: async (i) => {
+      if (!pattern || !project) return;
+      const s = C.normalize(project.state);
+      if (i === s.row) return;
+      if (await ask(`'${pattern.rows[i].r}'(으)로 옮길까? 지금 단에서 센 ${s.count}코는 0으로 돌아가.`, "옮기기")) run((st) => C.jumpTo(st, i, pattern));
+    },
+  });
   q("#vEdit").onclick = async () => {
     const v = await promptText("유튜브 영상 주소", (project && project.videoUrl) || "", "https://youtu.be/...");
     if (v === null) return;
@@ -122,20 +123,6 @@ export function mountWork(root, id, { go }) {
   }
   paintSeg();
 
-  function renderDoc() {
-    const doc = q("#doc");
-    if (!pattern) {
-      doc.innerHTML = `<div class="doc-empty"><h2>자유 카운터</h2><p>도안 없이 코와 단만 세는 작품이야. 단 완료를 누르면 단 수가 올라가.</p></div>`;
-      return;
-    }
-    doc.innerHTML = `<div class="doc-head"><h2>${esc(pattern.title)}</h2><span>${esc([pattern.hook, pattern.yarn].filter(Boolean).join(" · "))}</span></div>
-      <ol class="rows">${pattern.rows.map((r, i) => `<li><button data-i="${i}">
-        <span class="r">${esc(r.r)}</span>
-        <span class="d">${esc(r.do)}${r.pat ? ' <em class="tag p">메인</em>' : ""}${r.loop ? ` <em class="tag">${esc(r.loop)}</em>` : ""}</span>
-        <span class="n">${r.n == null ? "" : esc(r.n)}</span></button></li>`).join("")}</ol>
-      ${pattern.unsure && pattern.unsure.length ? `<div class="unsure"><b>영상으로 확인할 것</b><ul>${pattern.unsure.map((u) => `<li>${esc(u)}</li>`).join("")}</ul></div>` : ""}`;
-  }
-
   function paintState() {
     const s = C.normalize(project.state);
     const r = C.currentRow(s, pattern);
@@ -155,12 +142,7 @@ export function mountWork(root, id, { go }) {
     q("#complete").textContent = r && r.n == null ? "이 단계 끝" : "단 완료";
     q("#next").hidden = !(r && r.loop);
     sec.classList.toggle("done", s.done);
-    for (const b of root.querySelectorAll(".rows button")) b.classList.toggle("on", +b.dataset.i === s.row);
-    const on = root.querySelector(".rows button.on");
-    if (on && on.dataset.i !== String(paintState.last)) {
-      on.scrollIntoView({ block: "center", behavior: "smooth" });
-      paintState.last = on.dataset.i;
-    }
+    docPanel.paint(s);
   }
 
   async function paintVideo() {
@@ -204,7 +186,7 @@ export function mountWork(root, id, { go }) {
       patternLoadedFor = p.patternId;
       pattern = p.patternId ? await getPattern(p.patternId) : null;
       if (p.patternId && !pattern) toast("도안이 지워져서 자유 카운터로 열었어", 3500);
-      renderDoc();
+      docPanel.setPattern(pattern);
     }
     paintState();
     paintVideo();

@@ -22,10 +22,12 @@ js/fb.js            Firebase 초기화·로그인 (팝업 → 실패 시 리다�
 js/store.js         DB 읽기·쓰기 (patterns, projects)
 js/counter.js       카운터 순수 로직 (DOM 없음, node로 테스트 가능)
 js/check.js         도안 검산 엔진 (순수 로직)
+js/chart.js         기호 도안 엔진: 기호 파서·코수 계산·SVG 렌더 (순수 로직)
 js/video.js         유튜브 플레이어 (-5초, 배속, A-B 반복)
 js/ui.js            공통 UI 도우미 (esc, toast, 화면 켜짐)
 js/views/list.js    작품 목록·새 작품
 js/views/work.js    작업 화면 (도안 + 카운터 + 영상)
+js/views/doc.js     도안 패널: 글 도안 ↔ 기호 도안, 확대, 기호 누르면 이름
 js/app.js           진입점, 라우팅(#list, #work-<id>)
 tests/counter.test.mjs  node로 돌리는 로직 테스트
 ```
@@ -36,6 +38,14 @@ tests/counter.test.mjs  node로 돌리는 로직 테스트
   title, kind, level, url, yarn, hook, shape, size, note
   rows: [{ r, do, n|null, pat?, loop?, unit?, calc? }]
   check: [], unsure: []
+  chart?: { type: round|oval|flat, chain?, center?: "mr",
+            rounds: [{ row, step?, seq? | end+side+sideSt? }] }
+```
+기호 문법(seq): `sc*5, [sc,inc]x6, hdc@b` (@b = 배색). 기호: ch sl sc hdc dc inc inc3 hinc dec dec3.
+- 한 기호 단은 도안 줄(row) 하나에 대응. 반복 줄은 step(0부터)으로 단마다 따로 그린다.
+- 타원은 end(양 끝 세트)와 side(직선 코수)로 쓰고, 엔진이 끝→아래→끝→위 순서로 조립.
+- `checkChart()`가 (1) 기호 코수 = 도안 n, (2) 이번 단이 쓰는 코 = 앞 단이 만든 코를 검사. 통과 못 하면 저장 안 함.
+```
 /projects/{projectId}
   title, patternId|null, videoUrl|null, createdAt
   state: { row, count, done, stepRows, totalRows, updatedAt, device }
@@ -87,5 +97,6 @@ tests/counter.test.mjs  node로 돌리는 로직 테스트
 - 다크 모드는 `prefers-color-scheme`로 자동
 
 ## 다음 단계 (아직 안 함)
+- 몸판 무늬(스파이크·버블·니트 스티치) 기호 추가 → 새 기호 정의 필요
 - 영상 주소 → Gemini(Firebase AI Logic)로 도안 추출, check.js로 검산 후 저장. 같은 영상 ID는 다시 분석하지 않음.
 - 도안 편집 화면

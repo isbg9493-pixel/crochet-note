@@ -1,0 +1,98 @@
+// 작업 화면 왼쪽 도안 패널: 글 도안 ↔ 기호 도안
+import { esc, toast } from "../ui.js";
+import { renderChart, legend, STITCH } from "../chart.js";
+
+const ZOOMS = [0, 1, 1.5, 2, 3]; // 0 = 화면 맞춤
+
+export function createDocPanel(el, { onJump }) {
+  let pattern = null;
+  let state = null;
+  let view = ss("cn:docview") || "text";
+  let zi = 0;
+  let lastRow = null;
+
+  el.addEventListener("click", (e) => {
+    const tab = e.target.closest(".doc-tabs button[data-view]");
+    if (tab) { view = tab.dataset.view; ssSet("cn:docview", view); render(); return paint(state); }
+    const z = e.target.closest(".doc-tabs button[data-zoom]");
+    if (z) {
+      zi = Math.max(0, Math.min(ZOOMS.length - 1, zi + (+z.dataset.zoom || -zi)));
+      return paint(state);
+    }
+    const st = e.target.closest("g.st[data-t]");
+    if (st) {
+      const info = STITCH[st.dataset.t];
+      const k = st.dataset.k != null ? `${+st.dataset.k + 1}단 ${+st.dataset.i + 1}번째 · ` : "";
+      return toast(`${k}${info ? info.name : st.dataset.t}`);
+    }
+    const row = e.target.closest("button[data-i]");
+    if (row) onJump(+row.dataset.i);
+  });
+
+  function render() {
+    lastRow = null;
+    if (!pattern) {
+      el.innerHTML = `<div class="doc-empty"><h2>자유 카운터</h2><p>도안 없이 코와 단만 세는 작품이야. 단 완료를 누르면 단 수가 올라가.</p></div>`;
+      return;
+    }
+    const hasChart = !!pattern.chart;
+    if (!hasChart) view = "text";
+    const head = `<div class="doc-head"><h2>${esc(pattern.title)}</h2><span>${esc([pattern.hook, pattern.yarn].filter(Boolean).join(" · "))}</span></div>
+      <div class="doc-tabs">
+        <div class="seg2" role="group" aria-label="도안 보기">
+          <button data-view="text" aria-pressed="${view === "text"}">글 도안</button>
+          <button data-view="chart" aria-pressed="${view === "chart"}" ${hasChart ? "" : "disabled"}>기호 도안</button>
+        </div>
+        ${view === "chart" ? `<div class="zoom"><button class="ghost sm" data-zoom="-1" aria-label="작게">−</button><button class="ghost sm" data-zoom="0">맞춤</button><button class="ghost sm" data-zoom="1" aria-label="크게">+</button></div>` : ""}
+      </div>`;
+    const unsure = pattern.unsure && pattern.unsure.length
+      ? `<div class="unsure"><b>영상으로 확인할 것</b><ul>${pattern.unsure.map((u) => `<li>${esc(u)}</li>`).join("")}</ul></div>` : "";
+    if (view === "chart") {
+      el.innerHTML = head + `<div class="chart-wrap" id="chartWrap"></div>
+        <ul class="legend">${legend(pattern).map((g) => `<li>${g.svg}${esc(g.name)}</li>`).join("")}</ul>
+        <p class="chart-note">기호를 누르면 이름이 나와. 초록은 이번 단에서 뜬 코, 주황 동그라미가 다음 코야. 보라 바탕은 배색 실.</p>${unsure}`;
+    } else {
+      el.innerHTML = head + `<ol class="rows">${pattern.rows.map((r, i) => `<li><button data-i="${i}">
+        <span class="r">${esc(r.r)}</span>
+        <span class="d">${esc(r.do)}${r.pat ? ' <em class="tag p">메인</em>' : ""}${r.loop ? ` <em class="tag">${esc(r.loop)}</em>` : ""}</span>
+        <span class="n">${r.n == null ? "" : esc(r.n)}</span></button></li>`).join("")}</ol>
+        ${pattern.chart ? "" : '<p class="chart-note">이 도안은 아직 기호 도안이 없어. 규칙이 있는 바닥·원형 부분부터 차례로 추가할게.</p>'}${unsure}`;
+    }
+  }
+
+  function paint(s) {
+    state = s;
+    if (!pattern || !s) return;
+    if (view === "chart") {
+      const wrap = el.querySelector("#chartWrap");
+      if (!wrap) return;
+      const keep = [wrap.scrollLeft, wrap.scrollTop];
+      wrap.innerHTML = renderChart(pattern, s);
+      const svg = wrap.querySelector("svg");
+      const z = ZOOMS[zi];
+      if (z === 0) { svg.style.width = "100%"; svg.style.height = "auto"; svg.removeAttribute("height"); }
+      else { svg.setAttribute("width", +svg.getAttribute("width") * z); svg.setAttribute("height", +svg.getAttribute("height") * z); }
+      [wrap.scrollLeft, wrap.scrollTop] = keep;
+      const next = wrap.querySelector(".st.next");
+      if (next && z !== 0) {
+        const a = next.getBoundingClientRect(), b = wrap.getBoundingClientRect();
+        if (a.left < b.left || a.right > b.right || a.top < b.top || a.bottom > b.bottom) next.scrollIntoView({ block: "center", inline: "center" });
+      }
+      return;
+    }
+    for (const b of el.querySelectorAll(".rows button")) b.classList.toggle("on", +b.dataset.i === s.row);
+    const on = el.querySelector(".rows button.on");
+    if (on && s.row !== lastRow) {
+      on.scrollIntoView({ block: "center", behavior: "smooth" });
+      lastRow = s.row;
+    }
+  }
+
+  return {
+    setPattern(p) { pattern = p; zi = 0; render(); if (state) paint(state); },
+    paint,
+  };
+}
+
+function ss(k) { try { return sessionStorage.getItem(k); } catch { return null; } }
+function ssSet(k, v) { try { sessionStorage.setItem(k, v); } catch {} }

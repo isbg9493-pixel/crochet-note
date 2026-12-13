@@ -36,6 +36,7 @@
 import { watchUser, login, isAllowed } from "./js/fb.js";
 import { watchPatterns, savePatterns } from "./js/store.js";
 import { validate, safeId } from "./js/check.js";
+import { checkChart } from "./js/chart.js";
 import { esc, toast } from "./js/ui.js";
 
 const $ = (s) => document.querySelector(s);
@@ -64,9 +65,10 @@ $("#file").onchange = async (e) => {
   const out = {};
   const lines = list.map((p) => {
     const problems = validate(p);
+    if (!problems.length) problems.push(...checkChart(p));
     if (problems.length) return `<li class="bad">✗ ${esc(p && p.title)}: ${esc(problems.join(", "))}</li>`;
     out[safeId(p.id || p.title)] = JSON.parse(JSON.stringify(p));
-    return `<li class="ok">✓ ${esc(p.title)} (${p.rows.length}줄)</li>`;
+    return `<li class="ok">✓ ${esc(p.title)} (${p.rows.length}줄${p.chart ? " · 기호 도안 " + p.chart.rounds.length + "단" : ""})</li>`;
   });
   $("#report").innerHTML = lines.join("");
   ready = Object.keys(out).length ? out : null;

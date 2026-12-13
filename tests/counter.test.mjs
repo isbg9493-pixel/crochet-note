@@ -65,3 +65,18 @@ assert.deepEqual(deltas(oval), [null, 6, 6, 7, 5]);
 assert.ok(validate(oval).some((m) => m.includes("4단")), "+6 규칙 어긋남 감지");
 
 console.log("all tests passed");
+
+// 기호 도안
+const Ch = await import("../js/chart.js");
+assert.equal(Ch.parseSeq("sc*3,[sc,inc]x2,hdc@b").length, 8);
+assert.equal(Ch.outCount(Ch.parseSeq("[sc,inc]x6")), 18);
+assert.equal(Ch.takeCount(Ch.parseSeq("sc*2,dec3")), 5);
+assert.throws(() => Ch.parseSeq("zz*2"), /모르는 기호/);
+const ring = { title: "원", rows: [{ r: "1단", do: "x", n: 6 }, { r: "2단", do: "x", n: 12 }, { r: "3단", do: "x", n: 19 }],
+  chart: { type: "round", center: "mr", rounds: [{ row: 0, seq: "sc*6" }, { row: 1, seq: "inc*6" }, { row: 2, seq: "[sc,inc]x6" }] } };
+const probs = Ch.checkChart(ring);
+assert.ok(probs.some((m) => m.includes("3단") && m.includes("18코")), "도안 코수와 기호 코수 불일치 감지");
+assert.equal(Ch.tokensDone(Ch.parseSeq("[sc,inc]x6"), 4), 3);
+assert.equal(Ch.activeRound(ring.chart, { row: 1, stepRows: 0 }), 1);
+assert.match(Ch.renderChart(ring, { row: 1, count: 3 }), /class="st next now"/);
+console.log("chart tests passed");
