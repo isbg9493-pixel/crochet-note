@@ -1,0 +1,29 @@
+{
+ "v": "2026-12-13.2311",
+ "files": [
+  "css/app.css",
+  "css/tokens.css",
+  "js/ai.js",
+  "js/app.js",
+  "js/chart.js",
+  "js/check.js",
+  "js/config.js",
+  "js/counter.js",
+  "js/fb.js",
+  "js/photo.js",
+  "js/prompt.js",
+  "js/sound.js",
+  "js/store.js",
+  "js/terms.js",
+  "js/ui.js",
+  "js/version.js",
+  "js/video.js",
+  "js/views/doc.js",
+  "js/views/editor-ai.js",
+  "js/views/editor.js",
+  "js/views/library.js",
+  "js/views/list.js",
+  "js/views/notes.js",
+  "js/views/work.js"
+ ]
+}

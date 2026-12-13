@@ -5,6 +5,7 @@ import { mountWork } from "./views/work.js";
 import { mountLibrary } from "./views/library.js";
 import { mountEditor } from "./views/editor.js";
 import { esc, toast } from "./ui.js";
+import { APP_VERSION } from "./version.js";
 
 const root = document.getElementById("app");
 let unmount = null;
@@ -56,5 +57,24 @@ function showDenied() {
 
 watchUser((u) => { user = u; route(); });
 addEventListener("hashchange", route);
+
+// ---- 새 버전 확인 ----
+// 사파리는 파일을 한동안 기억해서, 새 파일과 옛 파일이 섞이면 기능이 안 보이거나 고장 난다.
+// version.json이 다르면 모든 파일을 새로 받아둔 뒤 한 번 새로고침한다.
+async function checkUpdate() {
+  try {
+    const r = await fetch("version.json", { cache: "no-store" });
+    if (!r.ok) return;
+    const { v, files } = await r.json();
+    if (!v || v === APP_VERSION) return;
+    if (sessionStorage.getItem("cn:upd") === v) return; // 같은 버전으로 두 번 새로고침하지 않기
+    sessionStorage.setItem("cn:upd", v);
+    if (document.body.dataset.view === "work" && !confirm("새 버전이 있어. 지금 새로고침할까? (센 코는 그대로야)")) return;
+    await Promise.all(["index.html", ...(files || [])].map((f) => fetch(f, { cache: "reload" }).catch(() => {})));
+    location.reload();
+  } catch {}
+}
+checkUpdate();
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkUpdate(); });
 
 document.getElementById("signout").onclick = () => logout();

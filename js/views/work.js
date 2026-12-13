@@ -1,5 +1,5 @@
 // 작업 화면: 도안 + 카운터 + 영상
-import { watchProject, getPattern, applyOp, undo, setProjectVideo, setPause } from "../store.js";
+import { watchProject, getPattern, savePattern, applyOp, undo, setProjectVideo, setPause } from "../store.js";
 import { play, soundOn, setSound } from "../sound.js";
 import { openNote } from "./notes.js";
 import * as C from "../counter.js";
@@ -108,7 +108,25 @@ export function mountWork(root, id, { go }) {
   q("#plus").onclick = plus;
   q("#minus").onclick = minus;
   q("#complete").onclick = complete;
-  q("#undoBtn").onclick = () => undo(id).then((r) => { if (!r.committed) toast("되돌릴 기록이 없어"); });
+  // 되돌리기: '단 완료·줄 이동' 전으로 돌아간다 (+1/−1은 −1 버튼으로).
+  // 연타하면 여러 단을 거슬러 올라가 버리니, 한 번에 하나씩·센 코가 있으면 물어보고 되돌린다.
+  let undoBusy = false;
+  q("#undoBtn").onclick = async () => {
+    if (undoBusy || !project) return;
+    const prev = C.popHistory(project.history).state;
+    if (!prev) return toast("되돌릴 기록이 없어");
+    const r = C.currentRow(prev, pattern);
+    const label = `${r ? r.r : prev.totalRows + 1 + "단째"}${r && r.loop ? ` ${prev.stepRows + 1}단째` : ""} ${prev.count}코`;
+    const s = C.normalize(project.state);
+    undoBusy = true;
+    try {
+      if (s.count > 0 && !(await ask(`'${label}'(으)로 되돌릴까? 지금 단에서 센 ${s.count}코는 없어져.\n(코 하나만 빼려면 −1을 눌러)`, "되돌리기"))) return;
+      const res = await undo(id);
+      toast(res.committed ? `'${label}'(으)로 되돌렸어` : "되돌릴 기록이 없어");
+      await new Promise((ok) => setTimeout(ok, 500));
+    } catch (e) { console.error(e); toast("되돌리지 못했어"); }
+    finally { undoBusy = false; }
+  };
   q("#next").onclick = () => run((s) => C.nextRow(s, pattern));
   q("#rowVid").onclick = () => {
     const r = C.currentRow(C.normalize(project && project.state), pattern);
@@ -125,7 +143,47 @@ export function mountWork(root, id, { go }) {
   // --- 글 도안 ↔ 영상 시간 ---
   // 작품 영상과 도안 영상이 같을 때만 연결한다 (작품 영상이 없으면 도안 영상을 쓴다)
   const videoUrl = () => (project && project.videoUrl) || (pattern && pattern.url) || "";
-  const synced = () => !!(pattern && pattern.rows.some((r) => r.t != null) && youtubeId(videoUrl()) && youtubeId(videoUrl()) === youtubeId(pattern.url));
+  const syncWhy = () => {
+    if (!pattern) return "none";
+    const v = youtubeId(videoUrl());
+    if (!v) return "novideo";
+    if (!youtubeId(pattern.url)) return "notimes"; // 도안에 영상이 없으면 시간을 찾으면서 이 영상으로 정한다
+    if (v !== youtubeId(pattern.url)) return "mismatch";
+    return pattern.rows.some((r) => r.t != null) ? "" : "notimes";
+  };
+  const synced = () => syncWhy() === "";
+  let finding = false;
+  async function findTimesHere() {
+    const v = youtubeId(videoUrl());
+    if (!pattern || !v || finding) return;
+    const mismatch = !!youtubeId(pattern.url) && v !== youtubeId(pattern.url);
+    const msg = "AI가 영상을 보고 줄마다 영상 시간을 찾아줄게. 1~3분 걸리고, 영상을 한 번 보는 만큼 토큰을 써." +
+      (mismatch ? " 도안의 영상 주소도 지금 이 영상으로 바뀌어." : "");
+    if (!(await ask(msg, "시간 찾기"))) return;
+    finding = true;
+    try {
+      const { findTimes } = await import("../ai.js");
+      const { times } = await findTimes(v, pattern.rows, (m) => alive && docPanel.setBusy(m));
+      const n = times.filter((t) => t != null).length;
+      if (!n) { toast("영상에서 시간을 못 찾았어. 도안 고치기에서 ⏱로 직접 넣을 수 있어", 4000); return; }
+      const rows = pattern.rows.map((r, i) => {
+        const { t: _, ...rest } = r;
+        const t = times[i] != null ? times[i] : mismatch ? null : r.t;
+        return t == null ? rest : { ...rest, t };
+      });
+      const next = { ...pattern, rows, url: `https://www.youtube.com/watch?v=${v}` };
+      await savePattern(project.patternId, next);
+      pattern = next;
+      if (alive) { docPanel.setPattern(pattern); paintState(); }
+      toast(`${n}줄에 영상 시간을 넣었어. ▶를 눌러봐`, 3500);
+    } catch (e) {
+      const { explainAiError } = await import("../ai.js");
+      toast(explainAiError(e), 4500);
+    } finally {
+      finding = false;
+      if (alive) docPanel.setBusy("");
+    }
+  }
   function seekTo(t) {
     if (!player) return toast("영상이 아직 준비 안 됐어");
     if (!vidOn) q("#vidToggle").click();
@@ -140,6 +198,7 @@ export function mountWork(root, id, { go }) {
   }, 1000);
   const docPanel = createDocPanel(q("#doc"), {
     onSeek: seekTo,
+    onFindTimes: findTimesHere,
     onEdit: () => {
       if (!project || !project.patternId) return;
       try { sessionStorage.setItem("cn:back", `work-${id}`); } catch {}
@@ -202,10 +261,11 @@ export function mountWork(root, id, { go }) {
     q(".meter").hidden = p == null;
     q("#complete").textContent = r && r.n == null ? "이 단계 끝" : "단 완료";
     q("#next").hidden = !(r && r.loop);
-    const sy = synced();
+    const why = syncWhy();
+    const sy = why === "";
     q("#rowVid").hidden = !(sy && r && r.t != null && !s.done);
     if (sy && r && r.t != null) q("#rowVid").textContent = `▶ ${fmtTime(r.t)}`;
-    docPanel.setSync(sy);
+    docPanel.setSync(sy, why);
     sec.classList.toggle("done", s.done);
     docPanel.paint(s);
   }

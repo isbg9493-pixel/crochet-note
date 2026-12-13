@@ -6,19 +6,22 @@ import { fmtTime } from "../video.js";
 
 const ZOOMS = [0, 1, 1.5, 2, 3]; // 0 = 화면 맞춤
 
-export function createDocPanel(el, { onJump, onEdit, onSeek }) {
+export function createDocPanel(el, { onJump, onEdit, onSeek, onFindTimes }) {
   let pattern = null;
   let state = null;
   let view = ss("cn:docview") || "text";
   let zi = 0;
   let lastRow = null;
   let sync = false;   // 글 도안 시각을 영상과 연결할 수 있나 (같은 영상일 때만)
+  let syncWhy = "";   // 연결 안 될 때 이유: notimes | mismatch | novideo
+  let busy = "";      // 시간 찾는 중 안내
   let vidRow = -1;    // 영상이 지금 보여주는 줄
 
   el.addEventListener("click", (e) => {
     const term = e.target.closest(".term");
     if (term) { e.preventDefault(); e.stopPropagation(); return explain(term.dataset.term, GLOSSARY[term.dataset.term] || ""); }
     if (e.target.closest("#glossBtn")) return showGlossary();
+    if (e.target.closest("#findT")) return onFindTimes && onFindTimes();
     const tt = e.target.closest(".tt[data-tt]");
     if (tt) { e.preventDefault(); e.stopPropagation(); return onSeek && onSeek(+tt.dataset.tt); }
     const tab = e.target.closest(".doc-tabs button[data-view]");
@@ -63,7 +66,10 @@ export function createDocPanel(el, { onJump, onEdit, onSeek }) {
         <ul class="legend">${legend(pattern).map((g) => `<li>${g.svg}${esc(g.name)}</li>`).join("")}</ul>
         <p class="chart-note">기호를 누르면 이름이 나와. 초록은 이번 단에서 뜬 코, 주황 동그라미가 다음에 뜰 코야. 보라 바탕은 배색 실.</p>${unsure}`;
     } else {
-      el.innerHTML = head + `<ol class="rows">${pattern.rows.map((r, i) => `<li><button data-i="${i}">
+      const note = busy ? `<div class="syncnote">${esc(busy)}</div>`
+        : syncWhy === "notimes" ? `<div class="syncnote"><span>이 도안엔 아직 영상 시간이 없어서 영상과 연결이 안 돼.</span><button class="ghost sm" id="findT">영상 시간 찾기</button></div>`
+        : syncWhy === "mismatch" ? `<div class="syncnote"><span>작품 영상이 도안을 만든 영상과 달라서 시간이 안 맞아.</span><button class="ghost sm" id="findT">이 영상으로 시간 찾기</button></div>` : "";
+      el.innerHTML = head + note + `<ol class="rows">${pattern.rows.map((r, i) => `<li><button data-i="${i}">
         <span class="r">${esc(r.r)}${sync && r.t != null ? `<span class="tt" role="button" tabindex="0" data-tt="${+r.t}" aria-label="영상 ${fmtTime(r.t)}로 가기">▶ ${fmtTime(r.t)}</span>` : ""}</span>
         <span class="d">${friendly(r.do)}${r.pat ? ' <em class="tag p">메인</em>' : ""}${r.loop ? ` <em class="tag">${esc(r.loop)}</em>` : ""}</span>
         <span class="n">${r.n == null ? "" : esc(r.n)}</span></button></li>`).join("")}</ol>
@@ -111,7 +117,11 @@ export function createDocPanel(el, { onJump, onEdit, onSeek }) {
 
   return {
     setPattern(p) { pattern = p; zi = 0; render(); if (state) paint(state); },
-    setSync(on) { if (sync === !!on) return; sync = !!on; vidRow = -1; render(); if (state) paint(state); },
+    setSync(on, why = "") {
+      if (sync === !!on && syncWhy === why) return;
+      sync = !!on; syncWhy = why; vidRow = -1; render(); if (state) paint(state);
+    },
+    setBusy(msg) { busy = msg || ""; render(); if (state) paint(state); },
     // 영상이 보여주는 줄 표시 (글 도안에서 '영상 여기' 표시)
     markVideo(i) {
       if (i === vidRow) return;
