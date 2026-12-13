@@ -38,7 +38,8 @@ export function mountWork(root, id, { go }) {
           <div class="now">
             <div class="now-top"><span id="rowName">–</span><span id="stepInfo"></span></div>
             <p class="now-do" id="rowDo"></p>
-            <div class="num"><b id="count">0</b><span id="target"></span></div>
+            <div class="num"><b id="count">0</b><span id="target"></span>
+              <span class="rowbtns"><button class="ghost sm" id="prev">이전 줄</button><button class="ghost sm" id="next">다음 줄로</button></span></div>
             <div class="meter"><i id="bar"></i></div>
           </div>
           <button class="plus" id="plus" aria-label="한 코 더하기">+1<small>어디든 탭 · 리모컨 OK</small></button>
@@ -46,10 +47,6 @@ export function mountWork(root, id, { go }) {
             <button class="ghost" id="minus" aria-label="한 코 빼기">−1</button>
             <button class="ghost" id="undoBtn">되돌리기</button>
             <button class="primary" id="complete">단 완료</button>
-          </div>
-          <div class="tools sub">
-            <button class="ghost sm" id="prev">이전 줄</button>
-            <button class="ghost sm" id="next">다음 줄로</button>
           </div>
         </div>
       </div>
