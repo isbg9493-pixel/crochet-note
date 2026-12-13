@@ -164,9 +164,9 @@ export function mountWork(root, id, { go }) {
     try {
       const { findTimes } = await import("../ai.js");
       const known = (player && playerFor === v && player.duration()) || (pattern.source && pattern.source.videoId === v && pattern.source.duration) || null;
-      const { times } = await findTimes(v, pattern.rows, (m) => alive && docPanel.setBusy(m), known);
+      const { times, sample } = await findTimes(v, pattern.rows, (m) => alive && docPanel.setBusy(m), known);
       const n = times.filter((t) => t != null).length;
-      if (!n) { toast("영상에서 시간을 못 찾았어. 도안 고치기에서 ⏱로 직접 넣을 수 있어", 4000); return; }
+      if (!n) { console.warn("findTimes", sample); toast(`영상에서 시간을 못 찾았어. 도안 고치기에서 ⏱로 직접 넣을 수 있어 [AI 답: ${sample}]`, 8000); return; }
       const rows = pattern.rows.map((r, i) => {
         const { t: _, ...rest } = r;
         const t = times[i] != null ? times[i] : mismatch ? null : r.t;

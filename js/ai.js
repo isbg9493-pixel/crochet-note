@@ -157,9 +157,22 @@ async function askSegment(url, range, mk, depth = 0, done = []) {
 }
 
 // AI가 준 시각(초)을 영상 전체 기준으로 맞춘다. 구간 기준으로 답한 것 같으면 구간 시작을 더한다
+// 숫자, "150", "2:30", "1:02:30", "2분 30초", "150초", "00:02:30.5" 를 초로
+export function toSeconds(v) {
+  if (v == null || v === "") return null;
+  if (typeof v === "number") return v;
+  const s = String(v).trim();
+  if (/^\d+(\.\d+)?$/.test(s)) return Number(s);
+  let m = s.match(/^(\d+):(\d{1,2})(?::(\d{1,2}))?(?:\.\d+)?$/);
+  if (m) return m[3] != null ? (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]) : (+m[1]) * 60 + (+m[2]);
+  m = s.match(/^(?:(\d+)\s*시간)?\s*(?:(\d+)\s*분)?\s*(?:(\d+(?:\.\d+)?)\s*초)?$/);
+  if (m && (m[1] || m[2] || m[3])) return (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0);
+  return null;
+}
+
 export function fixTime(t, range) {
-  if (t == null || t === "") return null;
-  t = Number(t);
+  t = toSeconds(t);
+  if (t == null) return null;
   if (!Number.isFinite(t) || t < 0) return null;
   if (!range) return Math.round(t);
   const [a, b] = range;
@@ -261,13 +274,20 @@ export async function findTimes(videoId, rows, onProgress = () => {}, knownDur =
     }
   }
   const times = rows.map(() => null);
+  const pick = (o, ks) => { for (const k of ks) if (o && o[k] != null) return o[k]; return null; };
   for (const x of results) {
-    for (const it of (x.raw && Array.isArray(x.raw.times) ? x.raw.times : [])) {
-      const i = Number(it && it.i);
-      const t = fixTime(it && it.t, x.range);
+    // 답 모양이 조금 달라도 받아준다: {times:[...]}, [...], {"0": 30, ...}
+    const raw = x.raw;
+    let list = Array.isArray(raw) ? raw : raw && (raw.times || raw.rows || raw.result || raw.items);
+    if (!Array.isArray(list) && list && typeof list === "object") list = Object.entries(list).map(([i, t]) => ({ i, t }));
+    if (!Array.isArray(list)) list = [];
+    for (const it of list) {
+      const i = Number(pick(it, ["i", "index", "idx", "row", "line", "n"]));
+      const t = fixTime(pick(it, ["t", "time", "start", "sec", "seconds", "timestamp", "startTime"]), x.range);
       if (!Number.isInteger(i) || i < 0 || i >= rows.length || t == null) continue;
       if (times[i] == null || t < times[i]) times[i] = t;
     }
   }
-  return { times, tokens: results.reduce((a, x) => a + (x.tokens || 0), 0) };
+  const sample = JSON.stringify(results.map((x) => x.raw)).slice(0, 160);
+  return { times, tokens: results.reduce((a, x) => a + (x.tokens || 0), 0), sample };
 }
