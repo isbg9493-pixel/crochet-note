@@ -109,6 +109,11 @@ tests/counter.test.mjs  node로 돌리는 로직 테스트
 (기호 도안이 검산 실패하면 빼고 unsure에 이유) → draft로 저장 → 편집 화면에서 사람이 확인·저장.
 - 모델은 config.js `AI_MODEL`, App Check 키는 `RECAPTCHA_SITE_KEY` (비면 App Check 없이 호출)
 - AI SDK는 처음 쓸 때 동적 import (앱 첫 로딩에 안 끼게)
+- 긴 영상은 서버 제한 시간(503 Deadline expired)에 걸린다 → 숨은 유튜브 플레이어로 길이를 재고,
+  10분 이하면 한 번에, 길면 8분 구간(videoMetadata start/endOffset)으로 나눠 차례로 분석.
+  구간마다 앞 구간의 마지막 줄들을 알려줘서 이어 쓰게 하고, `mergeParts()`로 합친 뒤 검산.
+  구간이 시간 초과면 한 번 재시도 → 그래도 안 되면 반으로 쪼갬. 길이를 모르면 45분으로 가정하고 400이 나오면 멈춘다.
+- 분석 중엔 Wake Lock으로 화면을 켜 둔다 (화면이 꺼지면 사파리가 요청을 끊음)
 - 편집 화면은 줄을 옮기거나 지워도 기호 도안의 row 번호를 줄 키(rk)로 따라가게 해서 어긋나지 않는다
 
 ## 다음 단계 (아직 안 함)

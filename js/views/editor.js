@@ -66,7 +66,7 @@ export function mountEditor(root, id, { go }) {
     if (p.source) {
       q("#eAi").hidden = false;
       const d = new Date(p.source.at);
-      q("#eAiInfo").textContent = `${p.source.model || "Gemini"} · ${d.getMonth() + 1}/${d.getDate()} 분석${p.source.tokens ? ` · 토큰 ${p.source.tokens.toLocaleString()}` : ""}`;
+      q("#eAiInfo").textContent = `${p.source.model || "Gemini"} · ${d.getMonth() + 1}/${d.getDate()} 분석${p.source.parts > 1 ? ` · ${p.source.parts}구간` : ""}${p.source.duration ? ` · 영상 ${Math.round(p.source.duration / 60)}분` : ""}${p.source.tokens ? ` · 토큰 ${p.source.tokens.toLocaleString()}` : ""}`;
     }
     renderRows();
     syncChartText();
@@ -217,7 +217,7 @@ export function mountEditor(root, id, { go }) {
     b.textContent = "분석 중… (1~3분)";
     try {
       const { analyzeVideo } = await import("../ai.js");
-      const p = await analyzeVideo(vid);
+      const p = await analyzeVideo(vid, (m) => { if (alive) b.textContent = m; });
       if (!alive) return;
       load(p);
       dirty = true;

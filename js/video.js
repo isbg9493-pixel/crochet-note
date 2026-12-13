@@ -73,3 +73,34 @@ export async function mountPlayer(host, id) {
     destroy() { clearInterval(timer); try { player.destroy(); } catch {} },
   };
 }
+
+// 영상 길이(초). 화면 밖 숨은 플레이어로 알아낸다. 실패하면 null
+export async function getDuration(id, ms = 15000) {
+  const host = document.createElement("div");
+  host.style.cssText = "position:fixed;left:-9999px;top:0;width:200px;height:120px;opacity:0;pointer-events:none";
+  document.body.appendChild(host);
+  try {
+    await loadApi();
+    const el = document.createElement("div");
+    host.appendChild(el);
+    return await new Promise((resolve) => {
+      const t = setTimeout(() => resolve(null), ms);
+      const p = new window.YT.Player(el, {
+        videoId: id,
+        playerVars: { playsinline: 1 },
+        events: {
+          onReady: () => {
+            let tries = 0;
+            const poll = () => {
+              const d = p.getDuration && p.getDuration();
+              if (d > 0 || tries++ > 20) { clearTimeout(t); try { p.destroy(); } catch {} resolve(d > 0 ? Math.round(d) : null); }
+              else setTimeout(poll, 250);
+            };
+            poll();
+          },
+          onError: () => { clearTimeout(t); resolve(null); },
+        },
+      });
+    });
+  } catch { return null; } finally { host.remove(); }
+}

@@ -58,3 +58,23 @@ export function buildPrompt() {
     "## 형식 예시 (내용은 예시일 뿐이야)\n" +
     JSON.stringify(EXAMPLE);
 }
+
+const mmss = (s) => Math.floor(s / 60) + "분" + (s % 60 ? " " + (s % 60) + "초" : "");
+
+// 긴 영상을 구간으로 나눠 분석할 때 쓰는 지시문
+// prev: 앞 구간들에서 이미 정리한 줄 [{r, n}]
+export function buildSegmentPrompt(i, total, start, end, prev) {
+  let s = buildPrompt() + "\n\n## 이번 요청은 영상의 일부 구간이야\n" +
+    "- 영상은 " + total + "개 구간으로 나눠 차례로 보내고 있고, 이번은 " + (i + 1) + "번째 구간(" + mmss(start) + " ~ " + mmss(end) + ")이야\n" +
+    "- 이 구간에서 실제로 뜨는 단계만 rows에 적어. 이 구간에 뜨는 장면이 없으면 rows는 빈 배열로\n";
+  if (i === 0) {
+    s += "- 제목·재료·바늘·크기는 이 구간에서 소개하는 내용으로 채워\n";
+  } else {
+    s += "- 제목·재료 필드는 비워도 돼\n" +
+      "- 앞 구간에서 이미 정리한 줄은 아래와 같아. 이어지는 단부터 적고, 같은 단을 다시 적지 마. 앞 구간 마지막 단이 이 구간까지 이어지면 그 단은 빼고 다음 단부터 적어\n" +
+      "- chart의 row 번호는 이번 구간 rows 안에서의 번호(0부터)로 적어\n";
+    const tail = prev.slice(-10).map((r) => r.r + (r.n != null ? "(" + r.n + "코)" : "")).join(", ");
+    s += "- 앞 구간 마지막 줄들: " + (tail || "없음") + "\n";
+  }
+  return s;
+}

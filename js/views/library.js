@@ -1,6 +1,6 @@
 // 도안 목록: 영상으로 도안 만들기, 빈 도안 만들기, 도안 열기·삭제
 import { watchPatterns, watchProjects, savePattern, newPatternId, deletePattern, getVideoIndex, setVideoIndex, getPattern } from "../store.js";
-import { esc, toast, ask } from "../ui.js";
+import { esc, toast, ask, keepAwake } from "../ui.js";
 import { youtubeId } from "../video.js";
 
 export function mountLibrary(root, { go: go0 }) {
@@ -18,7 +18,7 @@ export function mountLibrary(root, { go: go0 }) {
       </div>
       <form class="card new" id="aiForm">
         <label><span>유튜브 영상 주소로 도안 만들기</span><input id="aiUrl" inputmode="url" placeholder="https://youtu.be/..." autocomplete="off"></label>
-        <p class="hint">영상을 끝까지 보고 도안을 정리하느라 1~3분 걸려. 같은 영상은 다시 분석하지 않고 저장된 도안을 열어줘.</p>
+        <p class="hint">짧은 영상은 1~3분, 긴 영상은 8분씩 나눠서 차례로 보느라 더 걸려(30분짜리면 5~10분). 화면을 켜 둔 채 기다려줘. 같은 영상은 다시 분석하지 않고 저장된 도안을 열어줘.</p>
         <p class="err" id="aiErr" hidden></p>
         <div class="progress" id="aiProg" hidden><span class="spin" aria-hidden="true"></span><span id="aiProgTxt">영상 보는 중…</span></div>
         <div class="row"><button type="button" class="ghost" id="blankBtn">빈 도안 만들기</button><button class="primary" id="aiBtn">도안 만들기</button></div>
@@ -54,16 +54,21 @@ export function mountLibrary(root, { go: go0 }) {
       return;
     }
     busy = true;
+    keepAwake(true); // 분석 중 화면이 꺼지면 사파리가 요청을 끊을 수 있어서
     q("#aiBtn").disabled = true;
     q("#aiProg").hidden = false;
     const t0 = Date.now();
-    timer = setInterval(() => {
+    let stage = "영상 보는 중…";
+    const tick = () => {
+      const el = q("#aiProgTxt");
+      if (!el) return;
       const s = Math.round((Date.now() - t0) / 1000);
-      q("#aiProgTxt").textContent = `영상 보는 중… ${s}초 (보통 1~3분)`;
-    }, 1000);
+      el.textContent = `${stage} ${Math.floor(s / 60)}분 ${s % 60}초 경과`;
+    };
+    timer = setInterval(tick, 1000);
     try {
       const { analyzeVideo } = await import("../ai.js");
-      const p = await analyzeVideo(vid);
+      const p = await analyzeVideo(vid, (m) => { stage = m; tick(); });
       const id = newPatternId();
       await savePattern(id, p);
       await setVideoIndex(vid, id);
@@ -75,6 +80,7 @@ export function mountLibrary(root, { go: go0 }) {
       err(explainAiError(e2));
     } finally {
       busy = false;
+      keepAwake(false);
       clearInterval(timer);
       if (q("#aiBtn")) { q("#aiBtn").disabled = false; q("#aiProg").hidden = true; }
     }
