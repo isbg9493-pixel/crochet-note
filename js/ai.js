@@ -282,12 +282,15 @@ export async function findTimes(videoId, rows, onProgress = () => {}, knownDur =
     if (!Array.isArray(list) && list && typeof list === "object") list = Object.entries(list).map(([i, t]) => ({ i, t }));
     if (!Array.isArray(list)) list = [];
     for (const it of list) {
-      const i = Number(pick(it, ["i", "index", "idx", "row", "line", "n"]));
+      // 줄 번호가 숫자가 아니면("1단") 줄 이름으로 찾는다
+      const iv = pick(it, ["i", "index", "idx", "row", "line", "n", "r", "name"]);
+      let i = Number(iv);
+      if (!Number.isInteger(i)) i = rows.findIndex((r) => String(r.r).trim() === String(iv).trim());
       const t = fixTime(pick(it, ["t", "time", "start", "sec", "seconds", "timestamp", "startTime"]), x.range);
       if (!Number.isInteger(i) || i < 0 || i >= rows.length || t == null) continue;
       if (times[i] == null || t < times[i]) times[i] = t;
     }
   }
-  const sample = JSON.stringify(results.map((x) => x.raw)).slice(0, 160);
+  const sample = JSON.stringify(results.map((x) => x.range ? { 구간: x.range, 답: x.raw } : x.raw)).slice(0, 900);
   return { times, tokens: results.reduce((a, x) => a + (x.tokens || 0), 0), sample };
 }

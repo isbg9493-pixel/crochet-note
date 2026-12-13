@@ -199,7 +199,7 @@ details.card summary{cursor:pointer;font-weight:700;min-height:32px}
 .term:focus-visible{outline:2px solid var(--coral);border-radius:3px}
 dialog.explain{max-width:min(520px,92vw)}
 dialog.explain h3{margin:0 0 8px;font-size:19px}
-dialog.explain .ex-body{font-size:16px;line-height:1.7;max-height:65vh;overflow:auto;margin-bottom:14px}
+dialog.explain .ex-body{font-size:16px;line-height:1.7;max-height:65vh;overflow:auto;margin-bottom:14px;white-space:pre-wrap}
 .gloss{margin:0}.gloss dt{font-weight:700;margin-top:10px}.gloss dd{margin:2px 0 0;color:var(--soft)}
 .rows .d,.now-do,.ex-body,.erow textarea{word-break:keep-all;overflow-wrap:anywhere}
 

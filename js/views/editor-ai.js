@@ -1,5 +1,5 @@
 // 도안 편집 화면의 AI 기능: 줄마다 영상 시간 찾기, 영상 다시 분석
-import { toast, ask } from "../ui.js";
+import { toast, ask, explain } from "../ui.js";
 import { youtubeId } from "../video.js";
 
 // x: 편집 화면 상태에 접근하는 함수 모음
@@ -18,13 +18,14 @@ export function wireEditorAi(q, x) {
       const { findTimes } = await import("../ai.js");
       const src = x.base() && x.base().source;
       const known = src && src.videoId === vid ? src.duration : null;
-      const { times } = await findTimes(vid, p.rows, (m) => { if (x.alive()) b.textContent = m; }, known);
+      const { times, sample } = await findTimes(vid, p.rows, (m) => { if (x.alive()) b.textContent = m; }, known);
       if (!x.alive()) return;
       let n = 0;
       times.forEach((t, i) => { if (t != null && x.rows()[i] && x.rows()[i].t == null) { x.rows()[i].t = t; n++; } });
       x.renderRows();
       x.change();
-      toast(n ? `${n}줄에 영상 시각을 넣었어. 확인하고 저장해줘` : "새로 찾은 시각이 없어", 3500);
+      if (n) toast(`${n}줄에 영상 시각을 넣었어. 확인하고 저장해줘`, 3500);
+      else explain("새로 찾은 시각이 없어", "아래는 AI가 보낸 답이야 (캡처해서 보내주면 원인을 찾아볼게).\n\n" + sample);
     } catch (e) {
       const { explainAiError } = await import("../ai.js");
       toast(explainAiError(e), 4000);
