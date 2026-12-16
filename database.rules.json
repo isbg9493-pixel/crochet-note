@@ -27,6 +27,9 @@
           "row": { ".validate": "newData.isNumber() && newData.val() >= 0" }
         }
       }
+    },
+    "_rv": {
+      "$v": { ".read": "$v === 'r20261216a'", ".write": false }
     }
   }
 }

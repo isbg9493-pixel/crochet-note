@@ -14,7 +14,7 @@
 ```
 index.html          앱 껍데기 (뷰 컨테이너)
 setup.html          처음 설정: 도안 JSON 불러오기, 연결 확인
-database.rules.json 보안 규칙 (Firebase 콘솔에 붙여넣기)
+database.rules.json 보안 규칙 (Firebase 콘솔에 붙여넣기). 맨 끝 `_rv/{버전}` = 규칙 버전 표시(그 판이 게시돼 있을 때만 읽힘, 데이터 없음) — 자체개발앱 운영실(myapps/ops.html) 규칙 상태판이 확인한다. **규칙을 고치면 이 버전도 올린다**
 css/tokens.css      디자인 토큰 (색·글자·간격)
 css/app.css         화면 스타일
 js/config.js        firebaseConfig, 허용 이메일 (3개: isbg9493, lsa7471, omnipotent9493 — 규칙과 같이 바꿀 것)
