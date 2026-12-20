@@ -146,7 +146,7 @@ svg.chart .st.next .fill{fill:#fff}
 svg.chart .guide{fill:none;stroke:var(--line);stroke-dasharray:2 4}
 svg.chart .guide.on{stroke:var(--coral);stroke-dasharray:none;stroke-width:1.5}
 svg.chart .ring{fill:none;stroke:var(--ink);stroke-width:1.6}
-svg.chart .lbl{font-size:10px;fill:var(--soft);text-anchor:middle;stroke:none}
+svg.chart .lbl{font-size:12px;fill:var(--soft);text-anchor:middle;stroke:none}
 svg.chart.mini .st{stroke-width:1.8}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 0 0;padding:0;list-style:none;font-size:14px;color:var(--soft)}
 .legend li{display:flex;align-items:center;gap:6px}
